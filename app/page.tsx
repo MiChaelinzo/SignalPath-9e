@@ -10,7 +10,8 @@ import {
 
 type Signal = {
   id: string
-  type: 'decision' | 'issue' | 'release' | 'person'
+  type: 'decision' | 'issue' | 'release' | 'person' | 'document'
+  source?: 'Jira' | 'Confluence'
   title: string
   subtitle: string
   status: string
@@ -26,7 +27,14 @@ const signals: Signal[] = [
   { id: 'DOC-108', type: 'decision', title: 'Migration guide needs a notice period', subtitle: 'Confluence · Updated yesterday', status: 'Related', tone: 'slate', detail: 'The migration guide specifies a 14-day notice period for consumer teams before a breaking API change.' },
 ]
 
-const iconFor = (type: Signal['type']) => type === 'decision' ? BookOpen : type === 'issue' ? Target : type === 'release' ? GitBranch : Users
+type ForgeTeamContext = {
+  projectKey: string
+  signals: Signal[]
+  sources: { jira: boolean; confluence: boolean }
+  updatedAt: string
+}
+
+const iconFor = (type: Signal['type']) => type === 'decision' || type === 'document' ? BookOpen : type === 'issue' ? Target : type === 'release' ? GitBranch : Users
 
 export default function Page() {
   const [activeNav, setActiveNav] = useState('Overview')
@@ -35,11 +43,42 @@ export default function Page() {
   const [query, setQuery] = useState('')
   const [showBrief, setShowBrief] = useState(false)
   const [resolved, setResolved] = useState(false)
-  const visibleSignals = useMemo(() => signals.filter((signal) => {
+  const [forgeContext, setForgeContext] = useState<ForgeTeamContext | null>(null)
+  const [forgeStatus, setForgeStatus] = useState<'demo' | 'syncing' | 'connected' | 'unavailable'>('demo')
+  const [syncMessage, setSyncMessage] = useState('')
+  const currentSignals = forgeContext?.signals ?? signals
+  const connectedSourceLabels = forgeContext
+    ? Object.entries(forgeContext.sources).filter(([, connected]) => connected).map(([source]) => source === 'jira' ? 'Jira' : 'Confluence').join(' + ') || 'no available sources'
+    : ''
+  const primaryForgeSignal = forgeContext?.signals.find((signal) => signal.source === 'Jira') ?? forgeContext?.signals[0]
+  const visibleSignals = useMemo(() => currentSignals.filter((signal) => {
     const matchesQuery = `${signal.id} ${signal.title} ${signal.subtitle}`.toLowerCase().includes(query.toLowerCase())
-    const matchesFilter = filter === 'All context' || (filter === 'Decisions' ? signal.type === 'decision' : filter === 'Work items' ? signal.type === 'issue' : signal.type === 'release')
+    const matchesFilter = filter === 'All context' || (filter === 'Decisions' ? signal.type === 'decision' || signal.type === 'document' : filter === 'Work items' ? signal.type === 'issue' : signal.type === 'release')
     return matchesQuery && matchesFilter
-  }), [filter, query])
+  }), [currentSignals, filter, query])
+
+  const syncAtlassian = async () => {
+    setForgeStatus('syncing')
+    setSyncMessage('Reading Jira and Confluence in your project…')
+
+    try {
+      const { invoke } = await import('@forge/bridge')
+      const response = await invoke<ForgeTeamContext>('getTeamContext')
+      const context = 'body' in response ? response.body : response
+      if (!context) throw new Error('Forge returned an empty context response.')
+      setForgeContext(context)
+      setForgeStatus('connected')
+      if (context.signals[0]) setSelected(context.signals[0])
+      const connectedSources = Object.entries(context.sources)
+        .filter(([, connected]) => connected)
+        .map(([source]) => source === 'jira' ? 'Jira' : 'Confluence')
+        .join(' + ')
+      setSyncMessage(`${context.signals.length} project signals loaded from ${connectedSources || 'Atlassian'}.`)
+    } catch {
+      setForgeStatus('unavailable')
+      setSyncMessage('Sync unavailable. Open this page from Jira; if you already are, check the Forge app scopes and your product access.')
+    }
+  }
 
   return (
     <main className="app-shell">
@@ -67,10 +106,9 @@ export default function Page() {
             </button>
           ))}
         </nav>
-        <div className="side-label sources-label">CONNECTED SOURCES</div>
-        <div className="source-item"><span className="source-icon jira">J</span><span>Jira Software</span><span className="connected-dot" /></div>
-        <div className="source-item"><span className="source-icon confluence">C</span><span>Confluence</span><span className="connected-dot" /></div>
-        <div className="source-item"><span className="source-icon bitbucket">B</span><span>Bitbucket</span><span className="connected-dot" /></div>
+        <div className="side-label sources-label">FORGE SOURCES</div>
+        <div className="source-item"><span className="source-icon jira">J</span><span>Jira Software</span><span className={`connected-dot ${forgeStatus === 'connected' && forgeContext?.sources.jira ? '' : 'demo-dot'}`} /></div>
+        <div className="source-item"><span className="source-icon confluence">C</span><span>Confluence</span><span className={`connected-dot ${forgeStatus === 'connected' && forgeContext?.sources.confluence ? '' : 'demo-dot'}`} /></div>
         <button className="connect-source"><Plus size={15} /> Connect a source</button>
         <div className="sidebar-bottom">
           <button className="nav-item"><Settings2 size={17} /><span>Settings</span></button>
@@ -83,7 +121,7 @@ export default function Page() {
         <header className="topbar">
           <div className="breadcrumbs"><span>Workspace</span><span className="crumb-slash">/</span><strong>{activeNav}</strong></div>
           <div className="top-actions">
-            <div className="sync-state"><span className="sync-dot" /> Synced 4 min ago</div>
+            <div className={`sync-state ${forgeStatus === 'unavailable' ? 'sync-unavailable' : ''}`}><span className={`sync-dot ${forgeStatus === 'unavailable' ? 'sync-dot-muted' : ''}`} /> {forgeStatus === 'connected' ? 'Atlassian synced' : forgeStatus === 'syncing' ? 'Syncing Atlassian…' : forgeStatus === 'unavailable' ? 'Open in Jira to sync' : 'Demo context'}</div>
             <button className="icon-button" aria-label="Notifications"><Bell size={17} /><span className="notification-dot" /></button>
             <div className="top-divider" />
             <button className="help-chip"><Command size={13} /> K</button>
@@ -98,27 +136,28 @@ export default function Page() {
               <h1>Good morning, Jordan<span className="title-period">.</span></h1>
               <p className="welcome-subtitle">Here&apos;s the context your team needs to move forward.</p>
             </div>
-            <button className="primary-button" onClick={() => setShowBrief(true)}><Sparkles size={16} /> Generate team brief <ArrowRight size={15} /></button>
+            <div className="welcome-actions"><button className="secondary-button" onClick={syncAtlassian} disabled={forgeStatus === 'syncing'}><Link2 size={15} /> {forgeStatus === 'syncing' ? 'Syncing…' : 'Sync Atlassian'}</button><button className="primary-button" onClick={() => setShowBrief(true)}><Sparkles size={16} /> Generate team brief <ArrowRight size={15} /></button></div>
           </section>
+          {syncMessage && <p className={`forge-sync-message ${forgeStatus}`} role="status">{syncMessage}</p>}
 
           <section className="signal-banner" aria-label="Priority signal">
             <div className="banner-icon"><ShieldAlert size={18} /></div>
-            <div className="banner-copy"><div className="banner-kicker">DELIVERY SIGNAL <span>·</span> HIGH CONFIDENCE</div><strong>Gateway v2.8.0 is at risk of breaking a team decision</strong><p>Release plan conflicts with the API compatibility agreement made 2 days ago.</p></div>
-            <button className="banner-link" onClick={() => { setSelected(signals[2]); document.getElementById('context-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }}>Explore signal <ArrowRight size={15} /></button>
+            <div className="banner-copy"><div className="banner-kicker">{forgeContext ? 'ATLASSIAN PROJECT CONTEXT' : 'DEMO DELIVERY SIGNAL'} <span>·</span> {forgeContext ? 'LIVE' : 'SAMPLE'}</div><strong>{forgeContext ? `${forgeContext.signals.length} context items found for ${forgeContext.projectKey}` : 'Gateway v2.8.0 is at risk of breaking a team decision'}</strong><p>{forgeContext ? `${forgeContext.signals.filter((signal) => signal.source === 'Jira').length} Jira issues and ${forgeContext.signals.filter((signal) => signal.source === 'Confluence').length} Confluence pages mention this project.` : 'Release plan conflicts with the API compatibility agreement made 2 days ago.'}</p></div>
+            <button className="banner-link" onClick={() => { setSelected(primaryForgeSignal ?? signals[2]); document.querySelector('.activity-panel')?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }}>Explore context <ArrowRight size={15} /></button>
             <div className="banner-glow" />
           </section>
 
-          <div className="section-heading"><div><h2>Team pulse</h2><span className="section-note">Your connected work, in context</span></div><button className="period-select">This week <ChevronDown size={14} /></button></div>
+          <div className="section-heading"><div><h2>Team pulse</h2><span className="section-note">{forgeContext ? `Live project data · ${forgeContext.projectKey}` : 'Illustrative demo metrics · sync to load live data'}</span></div><button className="period-select">This week <ChevronDown size={14} /></button></div>
           <section className="metrics-grid" aria-label="Team pulse metrics">
-            <article className="metric-card"><div className="metric-top"><span>Open decisions</span><BookOpen size={16} /></div><div className="metric-value">12 <span className="metric-change positive"><ArrowDownRight size={13} /> 3</span></div><div className="metric-foot">3 resolved this week</div><div className="metric-bar"><i style={{ width: '62%' }} /></div></article>
-            <article className="metric-card"><div className="metric-top"><span>Work at risk</span><Activity size={16} /></div><div className="metric-value">03 <span className="metric-change caution"><ArrowUpRight size={13} /> 1</span></div><div className="metric-foot">1 needs attention today</div><div className="metric-bar amber-bar"><i style={{ width: '36%' }} /></div></article>
-            <article className="metric-card"><div className="metric-top"><span>Cross-team links</span><Link2 size={16} /></div><div className="metric-value">28 <span className="metric-change positive"><ArrowUpRight size={13} /> 8%</span></div><div className="metric-foot">Across 4 teams</div><div className="metric-bar blue-bar"><i style={{ width: '78%' }} /></div></article>
-            <article className="metric-card"><div className="metric-top"><span>Decisions found</span><Sparkles size={16} /></div><div className="metric-value">06 <span className="metric-period">this week</span></div><div className="metric-foot">From Jira + Confluence</div><div className="metric-bar violet-bar"><i style={{ width: '54%' }} /></div></article>
+            <article className="metric-card"><div className="metric-top"><span>{forgeContext ? 'Jira issues' : 'Open decisions'}</span><BookOpen size={16} /></div><div className="metric-value">{forgeContext ? forgeContext.signals.filter((signal) => signal.source === 'Jira').length : '12'} {!forgeContext && <span className="metric-change positive"><ArrowDownRight size={13} /> 3</span>}</div><div className="metric-foot">{forgeContext ? `Project ${forgeContext.projectKey}` : '3 resolved this week'}</div><div className="metric-bar"><i style={{ width: '62%' }} /></div></article>
+            <article className="metric-card"><div className="metric-top"><span>{forgeContext ? 'Confluence pages' : 'Work at risk'}</span><Activity size={16} /></div><div className="metric-value">{forgeContext ? forgeContext.signals.filter((signal) => signal.source === 'Confluence').length : '03'} {!forgeContext && <span className="metric-change caution"><ArrowUpRight size={13} /> 1</span>}</div><div className="metric-foot">{forgeContext ? 'Mention this Jira project' : '1 needs attention today'}</div><div className="metric-bar amber-bar"><i style={{ width: '36%' }} /></div></article>
+            <article className="metric-card"><div className="metric-top"><span>{forgeContext ? 'Total signals' : 'Cross-team links'}</span><Link2 size={16} /></div><div className="metric-value">{forgeContext ? forgeContext.signals.length : '28'} {!forgeContext && <span className="metric-change positive"><ArrowUpRight size={13} /> 8%</span>}</div><div className="metric-foot">{forgeContext ? `Across ${connectedSourceLabels}` : 'Across 4 teams'}</div><div className="metric-bar blue-bar"><i style={{ width: '78%' }} /></div></article>
+            <article className="metric-card"><div className="metric-top"><span>{forgeContext ? 'Sources ready' : 'Decisions found'}</span><Sparkles size={16} /></div><div className="metric-value">{forgeContext ? Object.values(forgeContext.sources).filter(Boolean).length : '06'} <span className="metric-period">{forgeContext ? 'of 2' : 'this week'}</span></div><div className="metric-foot">{forgeContext ? connectedSourceLabels : 'From Jira + Confluence'}</div><div className="metric-bar violet-bar"><i style={{ width: '54%' }} /></div></article>
           </section>
 
           <section className="work-grid">
             <article className="panel context-panel">
-              <div className="panel-heading"><div><div className="panel-title-row"><h2>Context map</h2><span className="live-tag"><span /> LIVE</span></div><p>How work, decisions, and people connect</p></div><button className="more-button" aria-label="More context map options"><MoreHorizontal size={19} /></button></div>
+              <div className="panel-heading"><div><div className="panel-title-row"><h2>Context map</h2><span className={`live-tag ${forgeContext ? 'live-connected' : 'demo-status'}`}><span /> {forgeContext ? 'LIVE DATA' : 'SAMPLE'}</span></div><p>{forgeContext ? `Source items for ${forgeContext.projectKey}; graph is illustrative` : 'Illustrative links between team context'}</p></div><button className="more-button" aria-label="More context map options"><MoreHorizontal size={19} /></button></div>
               <div className="graph-legend"><span><i className="legend-dot decision-dot" /> Decision</span><span><i className="legend-dot issue-dot" /> Work item</span><span><i className="legend-dot release-dot" /> Release</span><span><i className="legend-dot person-dot" /> Person</span></div>
               <div className="graph-canvas">
                 <svg className="graph-lines" viewBox="0 0 640 294" preserveAspectRatio="none" aria-hidden="true"><path d="M320 55 C320 90 175 77 175 118"/><path d="M320 55 C320 88 478 80 478 118"/><path d="M175 159 C175 198 319 190 319 229"/><path d="M478 159 C478 196 320 191 319 229"/><path d="M319 250 C245 280 135 265 102 211"/></svg>
@@ -136,11 +175,11 @@ export default function Page() {
             <article className="panel brief-panel" id="context-card">
               <div className="panel-heading"><div><div className="panel-title-row"><h2>What needs you</h2><span className="count-pill">3</span></div><p>Prioritized by impact, not recency</p></div><button className="more-button" aria-label="More actions"><MoreHorizontal size={19} /></button></div>
               <div className="priority-card">
-                <div className="priority-tag"><span /> NEEDS A DECISION</div>
-                <h3>Pause the gateway release until the compatibility layer lands.</h3>
-                <p>The current release plan conflicts with <button className="inline-link" onClick={() => setSelected(signals[0])}>DEC-42</button>. Shipping as-is could break clients in 2 downstream teams.</p>
-                <div className="priority-meta"><div className="avatar-stack"><span>MC</span><span>AR</span></div><span>Maya Chen <i>·</i> Platform</span><span className="impact-pill">HIGH IMPACT</span></div>
-                <div className="priority-actions"><button className={`resolve-button ${resolved ? 'is-resolved' : ''}`} onClick={() => setResolved(!resolved)}>{resolved ? <Check size={14} /> : <Check size={14} />}{resolved ? 'Marked resolved' : 'Mark resolved'}</button><button className="open-button" onClick={() => setSelected(signals[1])}>Open issue <ArrowUpRight size={14} /></button></div>
+                <div className="priority-tag"><span /> {forgeContext ? 'LATEST PROJECT ITEM' : 'NEEDS A DECISION'}</div>
+                <h3>{forgeContext ? primaryForgeSignal?.title ?? 'No matching Jira issues or Confluence pages were found.' : 'Pause the gateway release until the compatibility layer lands.'}</h3>
+                <p>{forgeContext ? primaryForgeSignal?.detail ?? `No recent context mentions ${forgeContext.projectKey}.` : <>The current release plan conflicts with <button className="inline-link" onClick={() => setSelected(signals[0])}>DEC-42</button>. Shipping as-is could break clients in 2 downstream teams.</>}</p>
+                {forgeContext ? <div className="priority-meta"><span>{primaryForgeSignal?.source ?? 'Atlassian'} <i>·</i> {forgeContext.projectKey}</span><span className="impact-pill">READ ONLY</span></div> : <div className="priority-meta"><div className="avatar-stack"><span>MC</span><span>AR</span></div><span>Maya Chen <i>·</i> Platform</span><span className="impact-pill">HIGH IMPACT</span></div>}
+                <div className="priority-actions">{forgeContext ? <button className="resolve-button" onClick={() => { setSelected(primaryForgeSignal ?? signals[0]); document.querySelector('.activity-panel')?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }}>View source item <ArrowUpRight size={14} /></button> : <><button className={`resolve-button ${resolved ? 'is-resolved' : ''}`} onClick={() => setResolved(!resolved)}>{resolved ? <Check size={14} /> : <Check size={14} />}{resolved ? 'Marked resolved' : 'Mark resolved'}</button><button className="open-button" onClick={() => setSelected(signals[1])}>Open issue <ArrowUpRight size={14} /></button></>}</div>
               </div>
               <div className="next-signal"><div className="next-signal-icon"><MessageSquare size={15} /></div><div><span>FYI · DECISION UPDATE</span><strong>Design aligned on the new onboarding flow</strong><small>3 teams affected <i>·</i> 1 hour ago</small></div><ArrowRight size={15} /></div>
             </article>
@@ -149,16 +188,16 @@ export default function Page() {
           <section className="activity-panel panel">
             <div className="activity-header"><div><h2>Recent context</h2><p>The latest signals across your team</p></div><div className="activity-tools"><label className="search-box"><Search size={15} /><input aria-label="Search context" placeholder="Search context" value={query} onChange={(event) => setQuery(event.target.value)} /><kbd>⌘ K</kbd></label><button className="filter-button" onClick={() => setFilter(filter === 'All context' ? 'Decisions' : filter === 'Decisions' ? 'Work items' : filter === 'Work items' ? 'Releases' : 'All context')}>{filter}<ChevronDown size={14} /></button></div></div>
             <div className="activity-table"><div className="table-head"><span>CONTEXT</span><span>SOURCE</span><span>STATUS</span><span>UPDATED</span><span /></div>
-              {visibleSignals.slice(0, 4).map((signal) => { const Icon = iconFor(signal.type); return <button className={`activity-row ${selected.id === signal.id ? 'row-selected' : ''}`} key={signal.id} onClick={() => setSelected(signal)}><span className="context-cell"><span className={`row-icon ${signal.tone}`}><Icon size={15} /></span><span className="context-name"><strong>{signal.title}</strong><small>{signal.id} <i>·</i> {signal.subtitle}</small></span></span><span className="source-cell">{signal.type === 'issue' || signal.type === 'release' ? <><span className="source-icon jira mini">J</span> Jira</> : <><span className="source-icon confluence mini">C</span> Confluence</>}</span><span><span className={`status-chip ${signal.tone}`}>{signal.status}</span></span><span className="updated-cell"><Clock3 size={13} /> {signal.type === 'release' ? 'Today' : signal.type === 'decision' ? '2 days ago' : '4 hours ago'}</span><span className="row-arrow"><ArrowRight size={15} /></span></button> })}
+              {visibleSignals.slice(0, 8).map((signal) => { const Icon = iconFor(signal.type); return <button className={`activity-row ${selected.id === signal.id ? 'row-selected' : ''}`} key={signal.id} onClick={() => setSelected(signal)}><span className="context-cell"><span className={`row-icon ${signal.tone}`}><Icon size={15} /></span><span className="context-name"><strong>{signal.title}</strong><small>{signal.id} <i>·</i> {signal.subtitle}</small></span></span><span className="source-cell">{(signal.source ?? (signal.type === 'issue' || signal.type === 'release' ? 'Jira' : 'Confluence')) === 'Jira' ? <><span className="source-icon jira mini">J</span> Jira</> : <><span className="source-icon confluence mini">C</span> Confluence</>}</span><span><span className={`status-chip ${signal.tone}`}>{signal.status}</span></span><span className="updated-cell"><Clock3 size={13} /> {signal.type === 'release' ? 'Today' : signal.type === 'decision' ? '2 days ago' : '4 hours ago'}</span><span className="row-arrow"><ArrowRight size={15} /></span></button> })}
               {visibleSignals.length === 0 && <div className="no-results">No context matches that search.</div>}
             </div>
             <button className="view-all" onClick={() => setActiveNav('Context graph')}>View all context <ArrowRight size={14} /></button>
           </section>
-          <footer className="page-footer"><span>SignalPath <span className="footer-separator">/</span> Context that moves work forward</span><span>Connected to Jira, Confluence & Bitbucket <span className="footer-live" /></span></footer>
+          <footer className="page-footer"><span>SignalPath <span className="footer-separator">/</span> Context that moves work forward</span><span>{forgeContext ? `Live context for ${forgeContext.projectKey} from ${connectedSourceLabels}` : 'Sample data · use Sync Atlassian from a Jira project page'} <span className={`footer-live ${forgeContext ? '' : 'demo-dot'}`} /></span></footer>
         </div>
       </section>
 
-      {showBrief && <div className="modal-backdrop" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setShowBrief(false) }}><section className="brief-modal" role="dialog" aria-modal="true" aria-labelledby="brief-title"><button className="modal-close" onClick={() => setShowBrief(false)} aria-label="Close brief"><X size={18} /></button><div className="modal-spark"><Sparkles size={19} /></div><div className="modal-eyebrow">YOUR TEAM BRIEF · OCT 20</div><h2 id="brief-title">A clear path through today.</h2><p className="modal-intro">I connected the dots across your team&apos;s work. Here&apos;s what matters most right now.</p><div className="modal-insight"><span className="modal-insight-number">01</span><p><strong>Hold the gateway deployment.</strong> Its current plan conflicts with the compatibility decision in DEC-42. PLAT-842 is the remaining blocker.</p></div><div className="modal-insight"><span className="modal-insight-number">02</span><p><strong>Maya is the key owner.</strong> She owns the compatibility layer and can confirm whether today&apos;s 16:30 release window is still viable.</p></div><div className="modal-insight"><span className="modal-insight-number">03</span><p><strong>Two teams are downstream.</strong> A short heads-up now prevents a breaking change from reaching client integrations.</p></div><div className="modal-recommendation"><Sparkles size={16} /><span><strong>Suggested next step</strong> · Ask Maya to confirm the fix ETA before approving the release.</span></div><button className="modal-done" onClick={() => setShowBrief(false)}>Got it <ArrowRight size={15} /></button><div className="modal-disclaimer">Built from 5 connected signals across Jira and Confluence</div></section></div>}
+      {showBrief && <div className="modal-backdrop" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setShowBrief(false) }}><section className="brief-modal" role="dialog" aria-modal="true" aria-labelledby="brief-title"><button className="modal-close" onClick={() => setShowBrief(false)} aria-label="Close brief"><X size={18} /></button><div className="modal-spark"><Sparkles size={19} /></div><div className="modal-eyebrow">{forgeContext ? `PROJECT BRIEF · ${forgeContext.projectKey}` : 'SAMPLE TEAM BRIEF'}</div><h2 id="brief-title">{forgeContext ? 'Recent project context.' : 'A clear path through today.'}</h2><p className="modal-intro">{forgeContext ? `A digest of ${forgeContext.signals.length} Jira and Confluence items currently available to your account.` : 'This preview uses illustrative team signals. Sync from a Jira project to build a brief from live items.'}</p>{forgeContext ? (forgeContext.signals.length ? forgeContext.signals.slice(0, 3).map((signal, index) => <div className="modal-insight" key={signal.id}><span className="modal-insight-number">{String(index + 1).padStart(2, '0')}</span><p><strong>{signal.id}: {signal.title}.</strong> {signal.detail}</p></div>) : <div className="modal-insight"><span className="modal-insight-number">01</span><p>No Jira issues or Confluence pages currently match this project.</p></div>) : <><div className="modal-insight"><span className="modal-insight-number">01</span><p><strong>Hold the gateway deployment.</strong> Its current plan conflicts with the compatibility decision in DEC-42. PLAT-842 is the remaining blocker.</p></div><div className="modal-insight"><span className="modal-insight-number">02</span><p><strong>Maya is the key owner.</strong> She owns the compatibility layer and can confirm whether today&apos;s 16:30 release window is still viable.</p></div><div className="modal-insight"><span className="modal-insight-number">03</span><p><strong>Two teams are downstream.</strong> A short heads-up now prevents a breaking change from reaching client integrations.</p></div></>}<div className="modal-recommendation"><Sparkles size={16} /><span><strong>{forgeContext ? 'Next step' : 'Suggested next step'}</strong> · {forgeContext ? 'Review the live source items with your team before making a release decision.' : 'Ask Maya to confirm the fix ETA before approving the release.'}</span></div><button className="modal-done" onClick={() => setShowBrief(false)}>Got it <ArrowRight size={15} /></button><div className="modal-disclaimer">Built from 5 connected signals across Jira and Confluence</div></section></div>}
     </main>
   )
 }
