@@ -210,6 +210,9 @@ h1 { margin: 10px 0 4px; font-size: clamp(25px, 2.4vw, 32px); letter-spacing: -1
 .updated-cell { display: flex; align-items: center; gap: 5px; color: #98a3ad; font-size: 8px; white-space: nowrap; }.row-arrow { color: #a7b1ba; opacity: 0; }.activity-row:hover .row-arrow,.activity-row.row-selected .row-arrow { opacity: 1; }
 .no-results { padding: 24px; text-align: center; color: #8794a0; font-size: 11px; }
 .view-all { margin: 11px auto 12px; font-size: 9px; }
+.export-button { height: 30px; padding: 0 9px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid #dce7e5; border-radius: 6px; background: #f5faf8; color: #287d73; font-size: 10px; font-weight: 600; cursor: pointer; }
+.export-button:hover { background: #eaf5f1; }
+.export-status { margin: 8px 0 -5px; color: #287d73; font-size: 10px; }
 .page-footer { display: flex; justify-content: space-between; padding: 15px 2px 0; color: #9ba6b0; font-size: 9px; }.footer-separator { padding: 0 5px; color: #c8cfd5; }.footer-live { display: inline-block; margin-left: 5px; width: 5px; height: 5px; vertical-align: 1px; }
 .modal-backdrop { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 20px; background: #17233066; backdrop-filter: blur(3px); }
 .brief-modal { position: relative; width: min(100%, 510px); padding: 28px; background: #fff; border: 1px solid #e6ebee; border-radius: 14px; box-shadow: 0 24px 80px #18243330; animation: modal-in .18s ease-out; }

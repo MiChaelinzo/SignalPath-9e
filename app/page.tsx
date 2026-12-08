@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, BookOpen,
   Boxes, Check, ChevronDown, CircleHelp, Clock3, Command, GitBranch,
-  LayoutDashboard, Link2, MessageSquare, MoreHorizontal, Plus, Search,
+  Download, LayoutDashboard, Link2, MessageSquare, MoreHorizontal, Plus, Search,
   Settings2, ShieldAlert, Sparkles, Target, Users, X,
 } from 'lucide-react'
 
@@ -46,6 +46,7 @@ export default function Page() {
   const [forgeContext, setForgeContext] = useState<ForgeTeamContext | null>(null)
   const [forgeStatus, setForgeStatus] = useState<'demo' | 'syncing' | 'connected' | 'unavailable'>('demo')
   const [syncMessage, setSyncMessage] = useState('')
+  const [exportMessage, setExportMessage] = useState('')
   const currentSignals = forgeContext?.signals ?? signals
   const connectedSourceLabels = forgeContext
     ? Object.entries(forgeContext.sources).filter(([, connected]) => connected).map(([source]) => source === 'jira' ? 'Jira' : 'Confluence').join(' + ') || 'no available sources'
@@ -56,6 +57,29 @@ export default function Page() {
     const matchesFilter = filter === 'All context' || (filter === 'Decisions' ? signal.type === 'decision' || signal.type === 'document' : filter === 'Work items' ? signal.type === 'issue' : signal.type === 'release')
     return matchesQuery && matchesFilter
   }), [currentSignals, filter, query])
+
+  const exportContext = () => {
+    const columns = ['ID', 'Type', 'Title', 'Source', 'Status', 'Owner or location', 'Details']
+    const escapeCsv = (value: string) => `"${value.replaceAll('"', '""')}"`
+    const rows = visibleSignals.map((signal) => [
+      signal.id,
+      signal.type,
+      signal.title,
+      signal.source ?? (signal.type === 'issue' || signal.type === 'release' ? 'Jira' : 'Confluence'),
+      signal.status,
+      signal.subtitle,
+      signal.detail,
+    ])
+    const csv = [columns, ...rows].map((row) => row.map(escapeCsv).join(',')).join('\r\n')
+    const file = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(file)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `signalpath-${forgeContext?.projectKey ?? 'sample'}-context.csv`
+    link.click()
+    URL.revokeObjectURL(url)
+    setExportMessage(`Exported ${rows.length} ${rows.length === 1 ? 'signal' : 'signals'} to CSV.`)
+  }
 
   const syncAtlassian = async () => {
     setForgeStatus('syncing')
@@ -186,7 +210,8 @@ export default function Page() {
           </section>
 
           <section className="activity-panel panel">
-            <div className="activity-header"><div><h2>Recent context</h2><p>The latest signals across your team</p></div><div className="activity-tools"><label className="search-box"><Search size={15} /><input aria-label="Search context" placeholder="Search context" value={query} onChange={(event) => setQuery(event.target.value)} /><kbd>⌘ K</kbd></label><button className="filter-button" onClick={() => setFilter(filter === 'All context' ? 'Decisions' : filter === 'Decisions' ? 'Work items' : filter === 'Work items' ? 'Releases' : 'All context')}>{filter}<ChevronDown size={14} /></button></div></div>
+            <div className="activity-header"><div><h2>Recent context</h2><p>The latest signals across your team</p></div><div className="activity-tools"><label className="search-box"><Search size={15} /><input aria-label="Search context" placeholder="Search context" value={query} onChange={(event) => setQuery(event.target.value)} /><kbd>⌘ K</kbd></label><button className="filter-button" onClick={() => setFilter(filter === 'All context' ? 'Decisions' : filter === 'Decisions' ? 'Work items' : filter === 'Work items' ? 'Releases' : 'All context')}>{filter}<ChevronDown size={14} /></button><button className="export-button" onClick={exportContext} aria-label={`Export ${visibleSignals.length} visible context items as CSV`}><Download size={14} /><span>Export CSV</span></button></div></div>
+            {exportMessage && <p className="export-status" role="status">{exportMessage}</p>}
             <div className="activity-table"><div className="table-head"><span>CONTEXT</span><span>SOURCE</span><span>STATUS</span><span>UPDATED</span><span /></div>
               {visibleSignals.slice(0, 8).map((signal) => { const Icon = iconFor(signal.type); return <button className={`activity-row ${selected.id === signal.id ? 'row-selected' : ''}`} key={signal.id} onClick={() => setSelected(signal)}><span className="context-cell"><span className={`row-icon ${signal.tone}`}><Icon size={15} /></span><span className="context-name"><strong>{signal.title}</strong><small>{signal.id} <i>·</i> {signal.subtitle}</small></span></span><span className="source-cell">{(signal.source ?? (signal.type === 'issue' || signal.type === 'release' ? 'Jira' : 'Confluence')) === 'Jira' ? <><span className="source-icon jira mini">J</span> Jira</> : <><span className="source-icon confluence mini">C</span> Confluence</>}</span><span><span className={`status-chip ${signal.tone}`}>{signal.status}</span></span><span className="updated-cell"><Clock3 size={13} /> {signal.type === 'release' ? 'Today' : signal.type === 'decision' ? '2 days ago' : '4 hours ago'}</span><span className="row-arrow"><ArrowRight size={15} /></span></button> })}
               {visibleSignals.length === 0 && <div className="no-results">No context matches that search.</div>}
