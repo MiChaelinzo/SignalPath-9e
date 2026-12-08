@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import useSWR from 'swr'
 import { Activity, ArrowRight, BookOpen, Check, CircleHelp, FileText, Link2, Search, Sparkles, Target } from 'lucide-react'
 import { ContextExplorer } from './context-explorer'
+import { ProjectPulse } from './project-pulse'
 import { SignalDetail } from './signal-detail'
 import { SignalPathSidebar } from './signalpath-sidebar'
 import { formatRelativeDate, isResolvedSignal, type ForgeTeamContext, type Signal, type StatusFilter, type WorkspaceView } from './signalpath-types'
@@ -241,6 +242,12 @@ export function SignalPathWorkspace() {
                 <article className="metric-card"><div className="metric-top"><span>Assigned to you</span><Target size={17} /></div><div className="metric-value">{assignedCount}</div><div className="metric-foot">Matched to your Atlassian account</div></article>
                 <article className="metric-card"><div className="metric-top"><span>Confluence pages</span><BookOpen size={17} /></div><div className="metric-value">{confluenceCount}</div><div className="metric-foot">Project search · up to 12 pages</div></article>
               </section>
+
+              {activeView === 'Overview' && <ProjectPulse signals={currentSignals} onSelect={(signal) => {
+                setActiveView('Overview')
+                setStatusFilter('All work')
+                setSelectedId(signal.id)
+              }} />}
 
               <section className="workspace-grid" aria-label="Live project records">
                 <div className="explorer-column">
