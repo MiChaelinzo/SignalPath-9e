@@ -17,6 +17,7 @@ type ConfluencePage = {
   title: string
   space?: { name?: string }
   version?: { when?: string }
+  _links?: { webui?: string }
 }
 
 type JiraSearchResponse = { issues?: JiraIssue[] }
@@ -24,6 +25,15 @@ type ConfluenceSearchResponse = { results?: ConfluencePage[] }
 type ForgeContext = {
   extension?: { project?: { key?: string } }
   siteUrl?: string
+}
+
+function toTrustedAtlassianUrl(path: string, origin: string) {
+  try {
+    const url = new URL(path, origin)
+    return url.origin === origin ? url.toString() : undefined
+  } catch {
+    return undefined
+  }
 }
 
 const resolver = new Resolver()
@@ -72,10 +82,11 @@ resolver.define('getTeamContext', async ({ context }) => {
         id: issue.key,
         type: 'issue' as const,
         source: 'Jira' as const,
-        jiraUrl: jiraBaseUrl ? `${jiraBaseUrl}/browse/${encodeURIComponent(issue.key)}` : undefined,
+        sourceUrl: jiraBaseUrl ? toTrustedAtlassianUrl(`/browse/${encodeURIComponent(issue.key)}`, jiraBaseUrl) : undefined,
         title: issue.fields.summary,
         subtitle: `${assignee} · ${issueType}`,
         status,
+        updatedAt: issue.fields.updated,
         tone: /done|resolved|closed/i.test(status) ? 'teal' : /blocked/i.test(status) ? 'rose' : 'amber',
         detail: `${issue.key} is ${status.toLowerCase()} and assigned to ${assignee}. Last updated ${issue.fields.updated ?? 'recently'}.`,
       }
@@ -95,8 +106,10 @@ resolver.define('getTeamContext', async ({ context }) => {
       id: `DOC-${page.id}`,
       type: 'document' as const,
       source: 'Confluence' as const,
+      sourceUrl: jiraBaseUrl && page._links?.webui ? toTrustedAtlassianUrl(page._links.webui, jiraBaseUrl) : undefined,
       title: page.title,
       subtitle: page.space?.name ?? 'Confluence page',
+      updatedAt: page.version?.when,
       status: 'Reference',
       tone: 'slate',
       detail: `A Confluence page mentioning ${projectKey}${page.version?.when ? `, last updated ${page.version.when}` : ''}.`,
