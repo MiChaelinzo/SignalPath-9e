@@ -23,6 +23,7 @@ type JiraSearchResponse = { issues?: JiraIssue[] }
 type ConfluenceSearchResponse = { results?: ConfluencePage[] }
 type ForgeContext = {
   extension?: { project?: { key?: string } }
+  siteUrl?: string
 }
 
 const resolver = new Resolver()
@@ -32,6 +33,17 @@ resolver.define('getTeamContext', async ({ context }) => {
 
   if (!projectKey || !/^[A-Z][A-Z0-9_]{0,9}$/.test(projectKey)) {
     throw new Error('Open SignalPath from a Jira project page to load project context.')
+  }
+
+  const rawSiteUrl = (context as ForgeContext).siteUrl
+  let jiraBaseUrl: string | undefined
+  if (rawSiteUrl) {
+    try {
+      const siteUrl = new URL(rawSiteUrl)
+      if (siteUrl.protocol === 'https:') jiraBaseUrl = siteUrl.origin
+    } catch {
+      jiraBaseUrl = undefined
+    }
   }
 
   const jiraPromise = (async () => {
@@ -60,6 +72,7 @@ resolver.define('getTeamContext', async ({ context }) => {
         id: issue.key,
         type: 'issue' as const,
         source: 'Jira' as const,
+        jiraUrl: jiraBaseUrl ? `${jiraBaseUrl}/browse/${encodeURIComponent(issue.key)}` : undefined,
         title: issue.fields.summary,
         subtitle: `${assignee} · ${issueType}`,
         status,
