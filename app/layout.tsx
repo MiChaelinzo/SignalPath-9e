@@ -7,8 +7,8 @@ const geist = Geist({ subsets: ['latin'], variable: '--font-geist-sans' })
 const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono' })
 
 export const metadata: Metadata = {
-  title: 'SignalPath — Team context, in motion',
-  description: 'Bring Jira issues, team decisions, and Confluence context into one clear, read-only project workspace.',
+  title: 'SignalPath — Jira project intelligence',
+  description: 'A live Jira and Confluence workspace that uses your Atlassian account and project permissions to surface work and related documentation.',
   generator: 'v0.app',
   icons: {
     icon: [
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   colorScheme: 'light',
-  themeColor: '#f3f6f5',
+  themeColor: '#f4f6fb',
 }
 
 export default function RootLayout({

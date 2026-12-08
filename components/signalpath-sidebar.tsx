@@ -1,7 +1,7 @@
 'use client'
 
-import { Activity, BookOpen, Boxes, FileText, LayoutDashboard, Link2 } from 'lucide-react'
-import { navigationItems, type ForgeTeamContext, type WorkspaceView } from './signalpath-types'
+import { Activity, FileText, LayoutDashboard, Link2 } from 'lucide-react'
+import { initialsForName, navigationItems, type ForgeTeamContext, type WorkspaceView } from './signalpath-types'
 
 type Props = {
   activeView: WorkspaceView
@@ -13,18 +13,13 @@ type Props = {
 const navIcons = {
   Overview: LayoutDashboard,
   'Work items': Activity,
-  Decisions: BookOpen,
   Documents: FileText,
 }
 
 export function SignalPathSidebar({ activeView, context, isConnected, onNavigate }: Props) {
-  const issueCount = context?.signals.filter((signal) => signal.type === 'issue' || signal.type === 'release').length
-  const decisionCount = context?.signals.filter((signal) => signal.type === 'decision').length
-  const documentCount = context?.signals.filter((signal) => signal.type === 'document').length
   const counts: Partial<Record<WorkspaceView, number>> = {
-    'Work items': issueCount,
-    Decisions: decisionCount,
-    Documents: documentCount,
+    'Work items': context?.signals.filter((signal) => signal.type === 'issue').length,
+    Documents: context?.signals.filter((signal) => signal.type === 'document').length,
   }
 
   return (
@@ -36,11 +31,13 @@ export function SignalPathSidebar({ activeView, context, isConnected, onNavigate
 
       <div className="workspace-switcher">
         <span className="workspace-avatar">{context?.projectKey?.slice(0, 1) ?? 'S'}</span>
-        <span className="workspace-meta"><strong>{context?.projectKey ? `${context.projectKey} project` : 'Team workspace'}</strong><small>{context ? 'Atlassian project' : 'SignalPath preview'}</small></span>
-        <span className={`connection-indicator ${isConnected ? 'is-connected' : ''}`} title={isConnected ? 'Atlassian connected' : 'Sample context'} />
+        <span className="workspace-meta"><strong>{context?.projectKey ? `${context.projectKey} project` : 'Jira project'}</strong><small>{context ? 'Live project context' : 'Waiting for Atlassian'}</small></span>
+        <span className={`connection-indicator ${isConnected ? 'is-connected' : ''}`} title={isConnected ? 'Atlassian connected' : 'Waiting for Jira project context'} />
       </div>
 
-      <p className="side-label">WORKSPACE</p>
+      {context?.user && <div className="sidebar-account"><span className="account-avatar">{initialsForName(context.user.displayName)}</span><span className="account-name">{context.user.displayName}<small>Signed in with Atlassian</small></span></div>}
+
+      <p className="side-label">PROJECT</p>
       <nav className="side-nav" aria-label="Workspace navigation">
         {navigationItems.map(({ label, description }) => {
           const Icon = navIcons[label]
@@ -63,12 +60,12 @@ export function SignalPathSidebar({ activeView, context, isConnected, onNavigate
       </nav>
 
       <div className="sidebar-sources">
-        <p className="side-label">SOURCES</p>
-        <div className="source-item"><span className="source-icon jira">J</span><span>Jira</span><span className={`source-state ${context?.sources.jira ? 'is-connected' : ''}`}>{context?.sources.jira ? 'Connected' : 'Preview'}</span></div>
-        <div className="source-item"><span className="source-icon confluence">C</span><span>Confluence</span><span className={`source-state ${context?.sources.confluence ? 'is-connected' : ''}`}>{context?.sources.confluence ? 'Connected' : 'Preview'}</span></div>
+        <p className="side-label">ATLASSIAN DATA</p>
+        <div className="source-item"><span className="source-icon jira">J</span><span>Jira</span><span className={`source-state ${context?.sources.jira ? 'is-connected' : ''}`}>{context ? context.sources.jira ? 'Live' : 'Limited' : 'Waiting'}</span></div>
+        <div className="source-item"><span className="source-icon confluence">C</span><span>Confluence</span><span className={`source-state ${context?.sources.confluence ? 'is-connected' : ''}`}>{context ? context.sources.confluence ? 'Live' : 'Limited' : 'Waiting'}</span></div>
       </div>
 
-      <div className="sidebar-footnote"><Link2 size={15} aria-hidden="true" /><span>Context stays read-only. Open source records in Atlassian.</span></div>
+      <div className="sidebar-footnote"><Link2 size={15} aria-hidden="true" /><span>Authenticated by Jira. Records respect your Atlassian access and remain read-only.</span></div>
     </aside>
   )
 }

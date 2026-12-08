@@ -1,23 +1,17 @@
 'use client'
 
-import { ArrowUpRight, BookOpen, Clock3, FileText, GitBranch, Target, UserRound } from 'lucide-react'
-import { getSignalSource, type Signal } from './signalpath-types'
+import { ArrowUpRight, BookOpen, Clock3, FileText, Target } from 'lucide-react'
+import { formatRelativeDate, getSignalSource, type Signal } from './signalpath-types'
 
 type Props = { signal: Signal | null; isLive: boolean }
 
 const typeLabels = {
-  decision: 'Decision',
   issue: 'Jira issue',
-  release: 'Release signal',
-  person: 'Owner',
   document: 'Confluence page',
 }
 
 const icons = {
-  decision: BookOpen,
   issue: Target,
-  release: GitBranch,
-  person: UserRound,
   document: FileText,
 }
 
@@ -26,8 +20,8 @@ export function SignalDetail({ signal, isLive }: Props) {
     return (
       <aside className="detail-panel empty-detail">
         <div className="detail-empty-mark"><BookOpen size={19} aria-hidden="true" /></div>
-        <h2>Select a signal</h2>
-        <p>Choose an issue, decision, or source item to see its details here.</p>
+        <h2>Select a record</h2>
+        <p>Choose a Jira issue or Confluence page to review its live fields and source link.</p>
       </aside>
     )
   }
@@ -42,11 +36,12 @@ export function SignalDetail({ signal, isLive }: Props) {
       <h2 id="detail-title">{signal.title}</h2>
       <p className="detail-subtitle">{signal.subtitle}</p>
       <div className="detail-rule" />
-      <h3>Why it matters</h3>
+      <h3>Record details</h3>
       <p className="detail-copy">{signal.detail}</p>
+      {signal.priority && <div className="detail-priority"><span>Priority</span><strong>{signal.priority}</strong></div>}
       <div className="detail-metadata">
-        <div><span>Source</span><strong>{source ?? 'Team context'}</strong></div>
-        <div><span>Updated</span><strong><Clock3 size={14} aria-hidden="true" />{signal.updatedAt ?? 'Sample data'}</strong></div>
+        <div><span>Source</span><strong>{source}</strong></div>
+        <div><span>Updated</span><strong><Clock3 size={14} aria-hidden="true" />{formatRelativeDate(signal.updatedAt)}</strong></div>
       </div>
       {signal.sourceUrl ? (
         <a className="source-open-button" href={signal.sourceUrl} target="_blank" rel="noopener noreferrer">
@@ -54,7 +49,7 @@ export function SignalDetail({ signal, isLive }: Props) {
         </a>
       ) : (
         <div className="source-hint" role="note">
-          <span>{isLive ? 'No direct source link was returned for this item.' : 'Sample item. Sync from a Jira project page to get a live source link.'}</span>
+          <span>{isLive ? 'The source did not return a direct link for this record.' : 'Open SignalPath from Jira to load a live source link.'}</span>
         </div>
       )}
     </aside>
