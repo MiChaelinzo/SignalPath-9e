@@ -1,6 +1,6 @@
 'use client'
 
-import { Activity, ArrowUpRight, BookOpen, CircleAlert, Clock3, FileText, Target } from 'lucide-react'
+import { Activity, ArrowRight, ArrowUpRight, BookOpen, CircleAlert, Clock3, FileText, ShieldAlert, Sparkles, Target } from 'lucide-react'
 import type { Signal } from './signalpath-types'
 import { getRiskSignals, riskReasonLabels, type RiskReason } from './risk-analysis'
 import { RelativeTime } from './relative-time'
@@ -47,6 +47,7 @@ export function ProjectPulse({ signals, isDemo, onSelect }: Props) {
     .sort((a, b) => updatedTime(b) - updatedTime(a))
     .slice(0, 4)
   const blockedCount = risks.filter((risk) => risk.reasons.includes('blocked')).length
+  const leadRisk = risks[0]
 
   return (
     <section className="project-pulse" aria-labelledby="pulse-heading">
@@ -54,6 +55,30 @@ export function ProjectPulse({ signals, isDemo, onSelect }: Props) {
         <div><span className="pulse-heading-icon"><Activity size={17} aria-hidden="true" /></span><div><p className="pulse-eyebrow">{isDemo ? 'DEMO PROJECT READOUT' : 'LIVE PROJECT READOUT'}</p><h2 id="pulse-heading">Project pulse</h2></div></div>
         <span className="pulse-freshness"><span />Built from {signals.length} {isDemo ? 'sample' : 'live'} records</span>
       </div>
+      <section className="decision-brief" aria-label="Evidence-led next decision">
+        <div className="decision-brief-main">
+              <div className="decision-brief-kicker"><Sparkles size={14} aria-hidden="true" />SIGNAL TO DECISION</div>
+              {leadRisk ? <>
+                <p className="decision-brief-label">Your highest-priority signal</p>
+                <h3>{leadRisk.signal.title}</h3>
+                <div className="decision-brief-meta"><span>{leadRisk.signal.id}</span><i>·</i><span>{leadRisk.level} attention</span><i>·</i><span>{leadRisk.score}/100 signal strength</span></div>
+                <div className="decision-strength" role="img" aria-label={`Signal strength ${leadRisk.score} out of 100`}><span style={{ width: `${leadRisk.score}%` }} /></div>
+                <button className="decision-brief-action" type="button" onClick={() => onSelect(leadRisk.signal)}>Review evidence <ArrowRight size={15} aria-hidden="true" /></button>
+              </> : <>
+                <p className="decision-brief-label">No active delivery risk detected</p>
+                <h3>This project has room to move.</h3>
+                <div className="decision-brief-meta">No open issue currently matches the risk signals in this snapshot.</div>
+              </>}
+        </div>
+        <div className="decision-brief-path" aria-label="How SignalPath supports a decision">
+              <div className="decision-step"><span className="decision-step-icon"><Target size={16} aria-hidden="true" /></span><span><strong>Jira evidence</strong><small>Fields you can inspect</small></span></div>
+              <ArrowRight className="decision-step-arrow" size={15} aria-hidden="true" />
+              <div className="decision-step"><span className="decision-step-icon decision-step-ai"><Sparkles size={16} aria-hidden="true" /></span><span><strong>Rovo diagnosis</strong><small>Context-aware next steps</small></span></div>
+              <ArrowRight className="decision-step-arrow" size={15} aria-hidden="true" />
+              <div className="decision-step"><span className="decision-step-icon decision-step-approve"><ShieldAlert size={16} aria-hidden="true" /></span><span><strong>You approve</strong><small>No silent Jira changes</small></span></div>
+              <p className="decision-brief-disclaimer">SignalPath ranks Jira fields, not business outcomes. Rovo can investigate; any Jira action stays behind your explicit approval.</p>
+        </div>
+      </section>
       <div className="pulse-grid">
         <article className="pulse-card attention-card">
           <div className="pulse-card-heading"><div><CircleAlert size={16} aria-hidden="true" /><h3>Worth a closer look</h3></div><span>{attention.length}</span></div>
@@ -63,7 +88,7 @@ export function ProjectPulse({ signals, isDemo, onSelect }: Props) {
         </article>
         <article className="pulse-card movement-card">
           <div className="pulse-card-heading"><div><Clock3 size={16} aria-hidden="true" /><h3>Latest movement</h3></div><span>RECENT</span></div>
-          <p className="pulse-card-description">Recently updated Jira work and linked Confluence references.</p>
+          <p className="pulse-card-description">Recently updated Jira work and project Confluence references.</p>
           {recent.length ? <div className="pulse-record-list">{recent.map((signal) => <SignalButton key={signal.id} signal={signal} onSelect={onSelect} compact />)}</div> : <div className="pulse-empty"><BookOpen size={17} aria-hidden="true" /><div><strong>No project records yet</strong><span>Refresh to check the live Jira project and Confluence references.</span></div></div>}
         </article>
       </div>

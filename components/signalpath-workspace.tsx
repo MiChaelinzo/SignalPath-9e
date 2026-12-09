@@ -243,9 +243,9 @@ export function SignalPathWorkspace({ initialMode = 'live', demoReference }: { i
 
           <section className="welcome-row">
             <div>
-              <div className="eyebrow"><span className="eyebrow-line" />{isDemo ? 'DEMO WORKSPACE · SAMPLE DATA' : 'LIVE PROJECT WORKSPACE'}</div>
-              <h1>{projectKey ? `${projectKey} project workspace` : 'Project context, in one place.'}</h1>
-              <p className="welcome-subtitle">{isDemo ? 'Explore sample Jira work and Confluence references. All records are fictional and clearly marked.' : projectKey ? `Your Atlassian identity, Jira work, and Confluence references for ${projectKey}.` : 'Open SignalPath from a Jira project to load records with your Atlassian account.'}</p>
+              <div className="eyebrow"><span className="eyebrow-line" />{isDemo ? 'SIGNALPATH MISSION CONTROL · DEMO' : 'SIGNALPATH MISSION CONTROL · LIVE'}</div>
+              <h1>{projectKey ? activeView === 'Overview' ? `${projectKey} delivery, in focus` : `${projectKey} ${activeView.toLowerCase()}` : 'Delivery intelligence, in the moment.'}</h1>
+              <p className="welcome-subtitle">{isDemo ? 'A decision-ready view of a fictional Atlassian project. Follow a delivery signal from Jira evidence to an AI-assisted next step.' : projectKey ? `A current read on ${projectKey}, grounded in the Jira issues and Confluence references your Atlassian account can access.` : 'Open SignalPath from a Jira project to turn your Atlassian context into evidence-led next steps.'}</p>
             </div>
             <div className="welcome-actions">
               <button className="secondary-button" type="button" onClick={syncAtlassian} disabled={isValidating}><Link2 size={16} />{isValidating ? 'Refreshing…' : isDemo ? 'Load live project' : 'Refresh data'}</button>
