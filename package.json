@@ -1,15 +1,21 @@
 {
-  "name": "my-project",
+  "name": "signalpath-forge",
   "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@12.3.4",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:forge": "tsc --noEmit && next build",
+    "deploy:forge": "pnpm run build:forge && forge deploy",
+    "install:forge": "forge install",
     "start": "next start"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",
+    "@forge/api": "^8.5.1",
+    "@forge/bridge": "^7.4.0",
+    "@forge/resolver": "^2.0.2",
     "@vercel/analytics": "1.6.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -18,6 +24,7 @@
     "react": "^19",
     "react-dom": "^19",
     "shadcn": "^4.11.0",
+    "swr": "^2.5.1",
     "tailwind-merge": "^3.3.1",
     "tw-animate-css": "^1.4.0"
   },
