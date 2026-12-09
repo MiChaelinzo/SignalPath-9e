@@ -1,6 +1,7 @@
 'use client'
 
 import { Check, Clipboard, Download, Sparkles, X } from 'lucide-react'
+import { getRecommendedAction, getRiskSignals, riskReasonLabels } from './risk-analysis'
 import type { Signal } from './signalpath-types'
 
 type Props = {
@@ -18,6 +19,11 @@ type Props = {
 export function TeamBriefDialog({ open, signals, projectKey, isLive, isDemo, copyState, onClose, onCopy, onDownload }: Props) {
   if (!open) return null
 
+  const prioritizedRisks = getRiskSignals(signals).slice(0, 3)
+  const riskCount = getRiskSignals(signals).length
+  const highRiskCount = prioritizedRisks.filter((risk) => risk.level === 'High').length
+  const deliveryPosture = riskCount === 0 ? 'No flagged delivery risks in this view' : highRiskCount > 0 ? `${highRiskCount} high-priority ${highRiskCount === 1 ? 'risk' : 'risks'} need owner attention` : `${riskCount} delivery ${riskCount === 1 ? 'signal' : 'signals'} merit review`
+
   return (
     <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <section className="brief-modal" role="dialog" aria-modal="true" aria-labelledby="brief-title" aria-describedby="brief-description">
@@ -32,6 +38,26 @@ export function TeamBriefDialog({ open, signals, projectKey, isLive, isDemo, cop
               ? `A source-linked digest of the ${signals.length} live records currently visible in this workspace.`
               : 'Open SignalPath from a Jira project to create a brief from live Atlassian records.'}
         </p>
+        {signals.length > 0 && (
+          <section className="brief-readout" aria-label="Executive readout">
+            <span className="brief-readout-label">EXECUTIVE READOUT</span>
+            <strong>{deliveryPosture}</strong>
+            <p>{riskCount ? `${riskCount} risk ${riskCount === 1 ? 'signal is' : 'signals are'} ranked from visible issue evidence.` : 'No open issues meet the current risk rules.'} {isDemo ? 'All demo recommendations use fictional sample records.' : 'Recommendations use visible Atlassian fields.'}</p>
+          </section>
+        )}
+        {prioritizedRisks.length > 0 && (
+          <section aria-label="Recommended next steps">
+            <p className="modal-eyebrow">PRIORITIZED NEXT STEPS</p>
+            <ol className="brief-action-list">
+              {prioritizedRisks.map((risk, index) => (
+                <li className="brief-action-item" key={risk.signal.id}>
+                  <span>{index + 1}</span>
+                  <div><strong>{risk.signal.id} · {risk.signal.title}</strong><p>{getRecommendedAction(risk)} Evidence: {risk.reasons.map((reason) => riskReasonLabels[reason]).join(', ')}.</p></div>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
         {signals.length ? (
           <ol className="brief-list">
             {signals.slice(0, 8).map((signal) => (
@@ -51,7 +77,7 @@ export function TeamBriefDialog({ open, signals, projectKey, isLive, isDemo, cop
           </button>
           <button className="secondary-button" type="button" onClick={onDownload} disabled={!signals.length}><Download size={16} aria-hidden="true" /> Download .txt</button>
         </div>
-        <p className="modal-disclaimer">{isDemo ? 'Fictional sample content for demonstration only; not live Atlassian data.' : 'Built directly from Atlassian fields. No generated or fabricated project claims.'}</p>
+        <p className="modal-disclaimer">{isDemo ? 'Fictional sample data. Recommendations are explainable prompts; no Jira actions run.' : 'Recommendations are review prompts based on visible fields. No project records are changed.'}</p>
       </section>
     </div>
   )

@@ -12,7 +12,7 @@ import { SignalPathSidebar } from './signalpath-sidebar'
 import { formatRelativeDate, isResolvedSignal, type ForgeTeamContext, type Signal, type StatusFilter, type WorkspaceView } from './signalpath-types'
 import { TeamBriefDialog } from './team-brief-dialog'
 import { RelativeTime } from './relative-time'
-import { getRiskSignals, getSignalRisk } from './risk-analysis'
+import { getRecommendedAction, getRiskSignals, getSignalRisk, riskReasonLabels } from './risk-analysis'
 import { RiskRadar } from './risk-radar'
 
 async function fetchTeamContext() {
@@ -26,12 +26,29 @@ async function fetchTeamContext() {
 }
 
 function createBrief(signals: Signal[], projectKey: string, updatedAt: string, isDemo: boolean) {
+  const risks = getRiskSignals(signals)
+  const highRiskCount = risks.filter((risk) => risk.level === 'High').length
+  const posture = risks.length === 0
+    ? 'No flagged delivery risks in the current view.'
+    : highRiskCount > 0
+      ? `${highRiskCount} high-priority ${highRiskCount === 1 ? 'risk needs' : 'risks need'} owner attention.`
+      : `${risks.length} delivery ${risks.length === 1 ? 'signal merits' : 'signals merit'} review.`
   return [
-    `SignalPath ${isDemo ? 'demo project brief' : 'project brief'} · ${projectKey}`,
-    `Retrieved ${new Date(updatedAt).toLocaleString()}`,
-    `${isDemo ? 'Sample records' : 'Live Atlassian records'}: ${signals.length}`,
+    `SIGNALPATH ${isDemo ? 'DEMO ' : ''}EXECUTIVE BRIEF · ${projectKey}`,
+    `Prepared ${new Date(updatedAt).toLocaleString()}`,
+    `Evidence: ${isDemo ? 'fictional sample records' : 'live Atlassian records'} · ${signals.length} records in the current view`,
     '',
+    'EXECUTIVE READOUT',
+    posture,
+    `${risks.length} flagged delivery ${risks.length === 1 ? 'signal' : 'signals'}; recommendations below are rule-based prompts for review, not automated Jira actions.`,
+    '',
+    'PRIORITIZED NEXT STEPS',
+    ...(risks.length ? risks.slice(0, 5).map((risk, index) => `${index + 1}. ${risk.signal.id} — ${getRecommendedAction(risk)}\n   Evidence: ${riskReasonLabels[risk.reasons[0]]}${risk.reasons.length > 1 ? `; ${risk.reasons.slice(1).map((reason) => riskReasonLabels[reason]).join('; ')}` : ''}. ${risk.signal.title}`) : ['No risk-triggered next steps for the current view.']),
+    '',
+    'RECORDS IN SCOPE',
     ...signals.map((signal) => `${signal.id} — ${signal.title}\n${signal.status}${signal.priority ? ` · ${signal.priority}` : ''}${signal.dueDate ? ` · due ${signal.dueDate}` : ''} · ${signal.subtitle}${signal.labels?.length ? `\nLabels: ${signal.labels.join(', ')}` : ''}\n${signal.detail}${signal.sourceUrl ? `\n${signal.sourceUrl}` : ''}`),
+    '',
+    'Review recommendations with the accountable team before changing project records.',
   ].join('\n')
 }
 

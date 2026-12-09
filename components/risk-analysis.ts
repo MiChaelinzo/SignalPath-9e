@@ -69,6 +69,16 @@ export function getRiskSignals(signals: Signal[], now = Date.now()) {
     .sort((a, b) => b.score - a.score || (b.daysSinceUpdate ?? 0) - (a.daysSinceUpdate ?? 0))
 }
 
+export function getRecommendedAction(risk: SignalRisk) {
+  if (risk.reasons.includes('blocked')) return 'Confirm the blocker owner and agree the next unblock step.'
+  if (risk.reasons.includes('overdue')) return 'Reconfirm the delivery date and publish a recovery plan.'
+  if (risk.reasons.includes('unassigned')) return 'Assign a directly responsible owner before the next review.'
+  if (risk.reasons.includes('dueSoon')) return 'Check the remaining work and confirm the near-term milestone.'
+  if (risk.reasons.includes('stale')) return 'Request a status update and surface any decision needed.'
+  if (risk.reasons.includes('highPriority')) return 'Review scope and confirm the next milestone with the team.'
+  return 'Review this signal with the project owner.'
+}
+
 export const riskReasonLabels: Record<RiskReason, string> = {
   blocked: 'Blocked',
   overdue: 'Overdue',

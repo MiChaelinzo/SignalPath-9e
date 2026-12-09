@@ -305,6 +305,15 @@ h1 { max-width: 790px; margin: 9px 0 5px; color: var(--foreground); font-size: c
 .modal-eyebrow { margin: 16px 0 4px; color: var(--primary); font-weight: 700; letter-spacing: .7px; }
 .brief-modal h2 { margin: 0; color: var(--foreground); font-size: 27px; font-weight: 680; letter-spacing: -.8px; }
 .modal-intro { margin: 6px 0 15px; color: var(--muted-foreground); }
+.brief-readout { display: grid; gap: 7px; margin: 0 0 16px; padding: 14px 15px; border: 1px solid var(--border); border-radius: 11px; background: var(--background); }
+.brief-readout-label { color: var(--primary); font-size: 12px; font-weight: 750; letter-spacing: .7px; }
+.brief-readout strong { color: var(--foreground); font-size: 15px; }
+.brief-readout p { margin: 0; color: var(--muted-foreground); line-height: 1.55; }
+.brief-action-list { display: flex; flex-direction: column; gap: 9px; margin: 0 0 17px; padding: 0; list-style: none; }
+.brief-action-item { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 10px; padding: 11px 12px; border: 1px solid var(--border); border-radius: 9px; }
+.brief-action-item > span { display: grid; min-width: 27px; height: 25px; place-items: center; border-radius: 6px; color: var(--primary); background: var(--muted); font-family: 'Geist Mono', monospace; font-size: 12px; font-weight: 700; }
+.brief-action-item strong { color: var(--foreground); font-weight: 650; }
+.brief-action-item p { margin: 3px 0 0; color: var(--muted-foreground); line-height: 1.5; }
 .brief-list { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 0; list-style: none; }
 .brief-item { display: flex; gap: 11px; padding: 13px 0; border-top: 1px solid var(--border); }
 .brief-marker { width: 10px; height: 10px; flex: 0 0 10px; margin-top: 6px; border-radius: 50%; background: var(--primary); }
