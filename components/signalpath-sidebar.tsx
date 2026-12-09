@@ -1,7 +1,8 @@
 'use client'
 
-import { Activity, FileText, LayoutDashboard, Link2 } from 'lucide-react'
+import { Activity, FileText, LayoutDashboard, Link2, Radar } from 'lucide-react'
 import { initialsForName, navigationItems, type ForgeTeamContext, type WorkspaceView } from './signalpath-types'
+import { getRiskSignals } from './risk-analysis'
 
 type Props = {
   activeView: WorkspaceView
@@ -13,12 +14,14 @@ type Props = {
 
 const navIcons = {
   Overview: LayoutDashboard,
+  'Risk radar': Radar,
   'Work items': Activity,
   Documents: FileText,
 }
 
 export function SignalPathSidebar({ activeView, context, isConnected, isDemo, onNavigate }: Props) {
   const counts: Partial<Record<WorkspaceView, number>> = {
+    'Risk radar': context ? getRiskSignals(context.signals).length : undefined,
     'Work items': context?.signals.filter((signal) => signal.type === 'issue').length,
     Documents: context?.signals.filter((signal) => signal.type === 'document').length,
   }
@@ -66,7 +69,7 @@ export function SignalPathSidebar({ activeView, context, isConnected, isDemo, on
         <div className="source-item"><span className="source-icon confluence">C</span><span>Confluence</span><span className={`source-state ${context?.sources.confluence ? 'is-connected' : ''}`}>{isDemo ? 'Sample' : context ? context.sources.confluence ? 'Live' : 'Limited' : 'Waiting'}</span></div>
       </div>
 
-      <div className="sidebar-footnote"><Link2 size={15} aria-hidden="true" /><span>{isDemo ? 'Fictional sample data for demonstration. No Atlassian account is connected.' : 'Authenticated by Jira. Records respect your Atlassian access and remain read-only.'}</span></div>
+      <div className="sidebar-footnote"><Link2 size={15} aria-hidden="true" /><span>{isDemo ? 'Fictional sample data for demonstration. No Atlassian account is connected.' : 'Project signals respect your Jira access. Jira changes always require your explicit approval.'}</span></div>
     </aside>
   )
 }

@@ -1,8 +1,10 @@
 import type { ForgeTeamContext } from './signalpath-types'
 
-const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString()
+export function createDemoContext(referenceTime = Date.now()): ForgeTeamContext {
+  const daysAgo = (days: number) => new Date(referenceTime - days * 86_400_000).toISOString()
+  const daysFromNow = (days: number) => new Date(referenceTime + days * 86_400_000).toISOString().slice(0, 10)
 
-export const DEMO_CONTEXT: ForgeTeamContext = {
+  return {
   projectKey: 'ATLAS',
   updatedAt: daysAgo(0.02),
   user: { accountId: 'demo-teammate', displayName: 'Sample teammate' },
@@ -18,6 +20,9 @@ export const DEMO_CONTEXT: ForgeTeamContext = {
       statusCategory: 'In Progress',
       priority: 'High',
       assigneeAccountId: 'demo-teammate',
+      assigneeDisplayName: 'Sample teammate',
+      dueDate: daysFromNow(-2),
+      labels: ['security', 'webhooks'],
       tone: 'rose',
       detail: 'A permission update can leave an in-flight webhook retry using stale access. The team is adding a fresh permission check before each retry and a clear recovery path for administrators.',
       updatedAt: daysAgo(0.3),
@@ -31,6 +36,9 @@ export const DEMO_CONTEXT: ForgeTeamContext = {
       status: 'In Progress',
       statusCategory: 'In Progress',
       priority: 'High',
+      assigneeDisplayName: 'Platform team',
+      dueDate: daysFromNow(2),
+      labels: ['release'],
       tone: 'amber',
       detail: 'The new search index is ready for a staged rollout. Remaining work covers the rollback check, query parity review, and a short support handoff before the next release window.',
       updatedAt: daysAgo(2),
@@ -44,6 +52,9 @@ export const DEMO_CONTEXT: ForgeTeamContext = {
       status: 'To Do',
       statusCategory: 'To Do',
       priority: 'Medium',
+      assigneeDisplayName: 'Unassigned',
+      dueDate: daysFromNow(5),
+      labels: ['security', 'decision'],
       tone: 'blue',
       detail: 'Document the retention decision and confirm the export path before implementation begins. This example is intentionally aging so judges can see how Project Pulse identifies follow-up work.',
       updatedAt: daysAgo(11),
@@ -57,6 +68,8 @@ export const DEMO_CONTEXT: ForgeTeamContext = {
       status: 'In Review',
       statusCategory: 'In Progress',
       priority: 'Medium',
+      assigneeDisplayName: 'Design systems',
+      dueDate: daysFromNow(10),
       tone: 'teal',
       detail: 'Saved filters should retain the selected project, status, and owner while keeping the current access checks in place. The review is focused on the empty state and keyboard flow.',
       updatedAt: daysAgo(1),
@@ -70,6 +83,7 @@ export const DEMO_CONTEXT: ForgeTeamContext = {
       status: 'Done',
       statusCategory: 'Done',
       priority: 'Low',
+      assigneeDisplayName: 'Experience team',
       tone: 'slate',
       detail: 'Keyboard navigation and visible focus styles are in place for the project context list. This completed example demonstrates how resolved work is separated from active attention items.',
       updatedAt: daysAgo(3),
@@ -84,6 +98,7 @@ export const DEMO_CONTEXT: ForgeTeamContext = {
       statusCategory: 'To Do',
       priority: 'Low',
       assigneeAccountId: 'demo-teammate',
+      assigneeDisplayName: 'Sample teammate',
       tone: 'blue',
       detail: 'A short ownership prompt will help new project members find the right team contact. The sample record is assigned to the sample teammate so the “Assigned to me” filter can be demonstrated safely.',
       updatedAt: daysAgo(0.5),
@@ -122,4 +137,5 @@ export const DEMO_CONTEXT: ForgeTeamContext = {
       updatedAt: daysAgo(9),
     },
   ],
+  }
 }

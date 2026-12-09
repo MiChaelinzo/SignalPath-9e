@@ -1,13 +1,14 @@
 'use client'
 
 import { useState } from 'react'
-import { Bot, Check, ClipboardList, MessageSquare, ShieldCheck, Sparkles, Workflow } from 'lucide-react'
+import { Bot, Check, ClipboardList, MessageSquare, ShieldCheck, Sparkles, UserRound, Workflow } from 'lucide-react'
 import type { Signal } from './signalpath-types'
 
 type Props = {
   signal: Signal
   isLive: boolean
   isDemo: boolean
+  onActionComplete?: () => void
 }
 
 type JiraTransition = { id: string; name: string; to: { name: string } }
@@ -54,11 +55,11 @@ function errorText(error: unknown) {
   return error instanceof Error ? error.message : 'The approved action could not be completed.'
 }
 
-export function ResolutionAssistant({ signal, isLive, isDemo }: Props) {
+export function ResolutionAssistant({ signal, isLive, isDemo, onActionComplete }: Props) {
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [reviewOpen, setReviewOpen] = useState(false)
-  const [actionType, setActionType] = useState<'comment' | 'transition'>('comment')
+  const [actionType, setActionType] = useState<'comment' | 'transition' | 'assignToMe'>('comment')
   const [comment, setComment] = useState('')
   const [transitions, setTransitions] = useState<JiraTransition[]>([])
   const [selectedTransitionId, setSelectedTransitionId] = useState('')
@@ -128,7 +129,7 @@ export function ResolutionAssistant({ signal, isLive, isDemo }: Props) {
     setMessage('')
   }
 
-  const chooseActionType = (type: 'comment' | 'transition') => {
+  const chooseActionType = (type: 'comment' | 'transition' | 'assignToMe') => {
     setActionType(type)
     setActionError('')
     if (type === 'transition') void loadTransitions()
@@ -141,16 +142,19 @@ export function ResolutionAssistant({ signal, isLive, isDemo }: Props) {
       const { invoke } = await import('@forge/bridge')
       const payload = actionType === 'comment'
         ? { issueKey: signal.id, type: 'comment' as const, comment }
-        : {
-            issueKey: signal.id,
-            type: 'transition' as const,
-            transitionId: selectedTransitionId,
-            expectedStatus: transitions.find((transition) => transition.id === selectedTransitionId)?.to.name ?? '',
-          }
+        : actionType === 'transition'
+          ? {
+              issueKey: signal.id,
+              type: 'transition' as const,
+              transitionId: selectedTransitionId,
+              expectedStatus: transitions.find((transition) => transition.id === selectedTransitionId)?.to.name ?? '',
+            }
+          : { issueKey: signal.id, type: 'assignToMe' as const }
       const response = await invoke<BridgeResponse<JiraActionResponse>>('approveJiraAction', payload)
       setMessage(unwrap(response as unknown as BridgeResponse<JiraActionResponse>).message)
       setComment('')
       setReviewOpen(false)
+      onActionComplete?.()
     } catch (error) {
       setActionError(errorText(error))
     } finally {
@@ -160,7 +164,7 @@ export function ResolutionAssistant({ signal, isLive, isDemo }: Props) {
 
   const validComment = comment.trim().length > 0 && comment.trim().length <= 10000
   const selectedTransition = transitions.find((transition) => transition.id === selectedTransitionId)
-  const canApprove = actionType === 'comment' ? validComment : Boolean(selectedTransition)
+  const canApprove = actionType === 'comment' ? validComment : actionType === 'transition' ? Boolean(selectedTransition) : isLive && !isDemo
 
   return (
     <section className="resolution-assistant" aria-labelledby="resolution-heading">
@@ -195,6 +199,9 @@ export function ResolutionAssistant({ signal, isLive, isDemo }: Props) {
             <button type="button" className={actionType === 'transition' ? 'active' : ''} onClick={() => chooseActionType('transition')} aria-pressed={actionType === 'transition'}>
               <Workflow size={14} aria-hidden="true" />Change status
             </button>
+            <button type="button" className={actionType === 'assignToMe' ? 'active' : ''} onClick={() => chooseActionType('assignToMe')} aria-pressed={actionType === 'assignToMe'}>
+              <UserRound size={14} aria-hidden="true" />Assign to me
+            </button>
           </div>
 
           {actionType === 'comment' ? (
@@ -210,7 +217,7 @@ export function ResolutionAssistant({ signal, isLive, isDemo }: Props) {
               />
               <small>{comment.length}/10,000 characters</small>
             </label>
-          ) : (
+          ) : actionType === 'transition' ? (
             <label className="jira-action-field" htmlFor={`jira-transition-${signal.id}`}>
               <span>Available status transition</span>
               {transitionsLoading ? <p role="status">Loading current Jira transitions…</p> : transitions.length ? (
@@ -222,12 +229,14 @@ export function ResolutionAssistant({ signal, isLive, isDemo }: Props) {
               )}
               {selectedTransition && <small>Review: {signal.id} will move from {signal.status} to {selectedTransition.to.name}.</small>}
             </label>
+          ) : (
+            <div className="assign-review-note"><span className="resolution-icon"><UserRound size={15} aria-hidden="true" /></span><p><strong>Assign this issue to your signed-in Atlassian account.</strong><br />SignalPath verifies your account and checks this issue belongs to the current Jira project before applying the change.</p></div>
           )}
 
           <div className="jira-action-approval">
-            <p><strong>Approval required.</strong> This will {actionType === 'comment' ? 'post the comment above' : `move ${signal.id} to ${selectedTransition?.to.name ?? 'the selected status'}`} as your Atlassian account.</p>
+            <p><strong>Approval required.</strong> This will {actionType === 'comment' ? 'post the comment above' : actionType === 'transition' ? `move ${signal.id} to ${selectedTransition?.to.name ?? 'the selected status'}` : `assign ${signal.id} to your Atlassian account`}.</p>
             <button className="resolution-button resolution-primary" type="button" onClick={approveAction} disabled={busy || !canApprove || (actionType === 'transition' && transitionsLoading)}>
-              <Check size={15} aria-hidden="true" />{busy ? 'Applying approved action…' : actionType === 'comment' ? 'Approve & post comment' : 'Approve & change status'}
+              <Check size={15} aria-hidden="true" />{busy ? 'Applying approved action…' : actionType === 'comment' ? 'Approve & post comment' : actionType === 'transition' ? 'Approve & change status' : 'Approve & assign to me'}
             </button>
           </div>
           {actionError && <p className="resolution-message resolution-error" role="alert">{actionError}</p>}

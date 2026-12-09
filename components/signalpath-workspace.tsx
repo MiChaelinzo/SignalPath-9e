@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import useSWR from 'swr'
-import { Activity, ArrowRight, BookOpen, Check, CircleHelp, Link2, Search, Sparkles, Target } from 'lucide-react'
-import { DEMO_CONTEXT } from './demo-context'
+import { Activity, ArrowRight, BookOpen, Check, CircleHelp, Link2, Search, ShieldAlert, Sparkles, Target } from 'lucide-react'
+import { createDemoContext } from './demo-context'
 import { ContextExplorer } from './context-explorer'
 import { ProjectPulse } from './project-pulse'
 import { SignalDetail } from './signal-detail'
@@ -11,6 +11,8 @@ import { SignalPathSidebar } from './signalpath-sidebar'
 import { formatRelativeDate, isResolvedSignal, type ForgeTeamContext, type Signal, type StatusFilter, type WorkspaceView } from './signalpath-types'
 import { TeamBriefDialog } from './team-brief-dialog'
 import { RelativeTime } from './relative-time'
+import { getRiskSignals, getSignalRisk } from './risk-analysis'
+import { RiskRadar } from './risk-radar'
 
 async function fetchTeamContext() {
   const { invoke } = await import('@forge/bridge')
@@ -28,7 +30,7 @@ function createBrief(signals: Signal[], projectKey: string, updatedAt: string, i
     `Retrieved ${new Date(updatedAt).toLocaleString()}`,
     `${isDemo ? 'Sample records' : 'Live Atlassian records'}: ${signals.length}`,
     '',
-    ...signals.map((signal) => `${signal.id} — ${signal.title}\n${signal.status} · ${signal.subtitle}\n${signal.detail}${signal.sourceUrl ? `\n${signal.sourceUrl}` : ''}`),
+    ...signals.map((signal) => `${signal.id} — ${signal.title}\n${signal.status}${signal.priority ? ` · ${signal.priority}` : ''}${signal.dueDate ? ` · due ${signal.dueDate}` : ''} · ${signal.subtitle}${signal.labels?.length ? `\nLabels: ${signal.labels.join(', ')}` : ''}\n${signal.detail}${signal.sourceUrl ? `\n${signal.sourceUrl}` : ''}`),
   ].join('\n')
 }
 
@@ -48,7 +50,7 @@ function isOpenWork(signal: Signal) {
   return signal.type === 'issue' && !isResolvedSignal(signal)
 }
 
-export function SignalPathWorkspace({ initialMode = 'live' }: { initialMode?: 'live' | 'demo' }) {
+export function SignalPathWorkspace({ initialMode = 'live', demoReference }: { initialMode?: 'live' | 'demo'; demoReference?: number }) {
   const [activeView, setActiveView] = useState<WorkspaceView>('Overview')
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('All work')
@@ -59,6 +61,7 @@ export function SignalPathWorkspace({ initialMode = 'live' }: { initialMode?: 'l
   const [exportMessage, setExportMessage] = useState('')
   const [refreshError, setRefreshError] = useState('')
   const [isDemoMode, setIsDemoMode] = useState(initialMode === 'demo')
+  const [demoContext, setDemoContext] = useState(() => createDemoContext(demoReference))
   const searchRef = useRef<HTMLInputElement>(null)
   const { data: forgeContext, error, isLoading, isValidating, mutate } = useSWR<ForgeTeamContext, Error>(
     'signalpath:live-project-context',
@@ -66,7 +69,7 @@ export function SignalPathWorkspace({ initialMode = 'live' }: { initialMode?: 'l
     { revalidateOnReconnect: true, shouldRetryOnError: false },
   )
 
-  const workspaceContext = isDemoMode ? DEMO_CONTEXT : forgeContext ?? null
+  const workspaceContext = isDemoMode ? demoContext : forgeContext ?? null
   const currentSignals = workspaceContext?.signals ?? []
   const isLive = Boolean(forgeContext) && !isDemoMode
   const isDemo = isDemoMode
@@ -77,9 +80,10 @@ export function SignalPathWorkspace({ initialMode = 'live' }: { initialMode?: 'l
     : ''
 
   const visibleSignals = useMemo(() => currentSignals.filter((signal) => {
-    const haystack = `${signal.id} ${signal.title} ${signal.subtitle} ${signal.status} ${signal.priority ?? ''} ${signal.detail}`.toLowerCase()
+    const haystack = `${signal.id} ${signal.title} ${signal.subtitle} ${signal.assigneeDisplayName ?? ''} ${signal.status} ${signal.priority ?? ''} ${signal.dueDate ?? ''} ${(signal.labels ?? []).join(' ')} ${signal.detail}`.toLowerCase()
     const matchesQuery = haystack.includes(query.trim().toLowerCase())
     const matchesView = activeView === 'Overview'
+      || (activeView === 'Risk radar' && Boolean(getSignalRisk(signal)))
       || (activeView === 'Work items' && signal.type === 'issue')
       || (activeView === 'Documents' && signal.type === 'document')
     const matchesStatus = activeView === 'Documents' || statusFilter === 'All work'
@@ -95,6 +99,13 @@ export function SignalPathWorkspace({ initialMode = 'live' }: { initialMode?: 'l
   const assignedCount = currentSignals.filter((signal) => signal.type === 'issue' && signal.assigneeAccountId === workspaceContext?.user?.accountId && Boolean(workspaceContext?.user?.accountId)).length
   const inProgressCount = currentSignals.filter((signal) => signal.type === 'issue' && (signal.statusCategory?.toLowerCase() === 'in progress' || /in progress/i.test(signal.status))).length
   const errorMessage = isDemo ? '' : refreshError || (error ? errorText(error) : '')
+
+  useEffect(() => {
+    if (initialMode !== 'demo') return
+    const nextDemoContext = createDemoContext(Date.now())
+    setDemoContext(nextDemoContext)
+    setSelectedId(nextDemoContext.signals[0]?.id ?? '')
+  }, [initialMode])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -116,11 +127,13 @@ export function SignalPathWorkspace({ initialMode = 'live' }: { initialMode?: 'l
   }, [selectedId, selectedSignal])
 
   const enterDemoMode = () => {
+    const nextDemoContext = createDemoContext(Date.now())
+    setDemoContext(nextDemoContext)
     setIsDemoMode(true)
     setActiveView('Overview')
     setStatusFilter('All work')
     setQuery('')
-    setSelectedId(DEMO_CONTEXT.signals[0]?.id ?? '')
+    setSelectedId(nextDemoContext.signals[0]?.id ?? '')
     setSyncMessage('')
     setRefreshError('')
   }
@@ -150,7 +163,7 @@ export function SignalPathWorkspace({ initialMode = 'live' }: { initialMode?: 'l
   }
 
   const exportContext = () => {
-    const columns = ['ID', 'Type', 'Title', 'Source', 'Status', 'Assignee or location', 'Priority', 'Details', 'Source URL', 'Updated']
+    const columns = ['ID', 'Type', 'Title', 'Source', 'Status', 'Assignee or location', 'Priority', 'Due date', 'Labels', 'Details', 'Source URL', 'Updated']
     const escapeCsv = (value: string) => {
       const safeValue = /^[\t\r ]*[=+\-@]/.test(value) ? `'${value}` : value
       return `"${safeValue.replaceAll('"', '""')}"`
@@ -163,6 +176,8 @@ export function SignalPathWorkspace({ initialMode = 'live' }: { initialMode?: 'l
       signal.status,
       signal.subtitle,
       signal.priority ?? '',
+      signal.dueDate ?? '',
+      signal.labels?.join('; ') ?? '',
       signal.detail,
       signal.sourceUrl ?? '',
       signal.updatedAt ?? '',
@@ -221,7 +236,7 @@ export function SignalPathWorkspace({ initialMode = 'live' }: { initialMode?: 'l
 
         <div className="page-content">
           <nav className="mobile-nav" aria-label="Workspace navigation">
-            {(['Overview', 'Work items', 'Documents'] as WorkspaceView[]).map((view) => (
+            {(['Overview', 'Risk radar', 'Work items', 'Documents'] as WorkspaceView[]).map((view) => (
               <button key={view} type="button" className={activeView === view ? 'active' : ''} onClick={() => setActiveView(view)} aria-current={activeView === view ? 'page' : undefined}>{view}</button>
             ))}
           </nav>
@@ -278,6 +293,7 @@ export function SignalPathWorkspace({ initialMode = 'live' }: { initialMode?: 'l
                 <article className="metric-card"><div className="metric-top"><span>Jira issues</span><Target size={17} /></div><div className="metric-value">{jiraCount}</div><div className="metric-foot">{isDemo ? 'Fictional sample issues' : 'Most recently updated · up to 50'}</div></article>
                 <article className="metric-card"><div className="metric-top"><span>In progress</span><Activity size={17} /></div><div className="metric-value">{inProgressCount}</div><div className="metric-foot">{isDemo ? 'Sample Jira statuses' : 'From Jira status categories'}</div></article>
                 <article className="metric-card"><div className="metric-top"><span>{isDemo ? 'Assigned to demo teammate' : 'Assigned to you'}</span><Target size={17} /></div><div className="metric-value">{assignedCount}</div><div className="metric-foot">{isDemo ? 'Matched to sample identity' : 'Matched to your Atlassian account'}</div></article>
+                <button className="metric-card metric-card-action" type="button" onClick={() => setActiveView('Risk radar')} aria-label={`Review ${getRiskSignals(currentSignals).length} issues with delivery signals`}><div className="metric-top"><span>Risk signals</span><ShieldAlert size={17} /></div><div className="metric-value">{getRiskSignals(currentSignals).length}</div><div className="metric-foot">Open issues to review <ArrowRight size={13} aria-hidden="true" /></div></button>
                 <article className="metric-card"><div className="metric-top"><span>Confluence pages</span><BookOpen size={17} /></div><div className="metric-value">{confluenceCount}</div><div className="metric-foot">{isDemo ? 'Fictional sample pages' : 'Project search · up to 12 pages'}</div></article>
               </section>
 
@@ -289,27 +305,31 @@ export function SignalPathWorkspace({ initialMode = 'live' }: { initialMode?: 'l
 
               <section className="workspace-grid" aria-label={isDemo ? 'Sample project records' : 'Live project records'}>
                 <div className="explorer-column">
-                  {activeView !== 'Documents' && <div className="view-toolbar">
+                  {activeView !== 'Documents' && activeView !== 'Risk radar' && <div className="view-toolbar">
                     <div className="view-tabs" role="group" aria-label="Filter Jira work items">
                       {(['All work', 'Open work', 'Resolved', 'Assigned to me'] as StatusFilter[]).map((filter) => <button key={filter} type="button" className={statusFilter === filter ? 'active' : ''} aria-pressed={statusFilter === filter} onClick={() => setStatusFilter(filter)}>{isDemo && filter === 'Assigned to me' ? 'Assigned to sample teammate' : filter}</button>)}
                     </div>
                   </div>}
-                  <ContextExplorer
-                    signals={visibleSignals}
-                    selectedId={selectedSignal?.id ?? ''}
-                    query={query}
-                    activeView={activeView}
-                    searchRef={searchRef}
-                    onQueryChange={setQuery}
-                    onSelect={(signal) => setSelectedId(signal.id)}
-                    onExport={exportContext}
-                    currentAccountId={workspaceContext.user?.accountId}
-                    isDemo={isDemo}
-                  />
+                  {activeView === 'Risk radar' ? (
+                    <RiskRadar signals={visibleSignals} isDemo={isDemo} selectedId={selectedSignal?.id ?? ''} onSelect={(signal) => setSelectedId(signal.id)} onExport={exportContext} />
+                  ) : (
+                    <ContextExplorer
+                      signals={visibleSignals}
+                      selectedId={selectedSignal?.id ?? ''}
+                      query={query}
+                      activeView={activeView}
+                      searchRef={searchRef}
+                      onQueryChange={setQuery}
+                      onSelect={(signal) => setSelectedId(signal.id)}
+                      onExport={exportContext}
+                      currentAccountId={workspaceContext.user?.accountId}
+                      isDemo={isDemo}
+                    />
+                  )}
                   {exportMessage && <p className="export-status" role="status">{exportMessage}</p>}
                   <div className="explorer-footer"><span><span className={`freshness-dot ${isDemo ? 'is-sample' : ''}`} />{isDemo ? <>Sample snapshot · <RelativeTime value={workspaceContext.updatedAt} /></> : isValidating ? 'Refreshing live data…' : <>Synced <RelativeTime value={workspaceContext.updatedAt} /></>}</span><span>{visibleSignals.length} shown</span></div>
                 </div>
-                <SignalDetail signal={selectedSignal} isLive={isLive} isDemo={isDemo} />
+                <SignalDetail signal={selectedSignal} isLive={isLive} isDemo={isDemo} onActionComplete={() => { void mutate() }} />
               </section>
 
               <section className="source-summary" aria-label={isDemo ? 'Sample data source coverage' : 'Live data source status'}>

@@ -5,7 +5,7 @@ import { getSignalSource, type Signal } from './signalpath-types'
 import { RelativeTime } from './relative-time'
 import { ResolutionAssistant } from './resolution-assistant'
 
-type Props = { signal: Signal | null; isLive: boolean; isDemo: boolean }
+type Props = { signal: Signal | null; isLive: boolean; isDemo: boolean; onActionComplete?: () => void }
 
 const typeLabels = {
   issue: 'Jira issue',
@@ -17,7 +17,7 @@ const icons = {
   document: FileText,
 }
 
-export function SignalDetail({ signal, isLive, isDemo }: Props) {
+export function SignalDetail({ signal, isLive, isDemo, onActionComplete }: Props) {
   if (!signal) {
     return (
       <aside className="detail-panel empty-detail">
@@ -41,7 +41,9 @@ export function SignalDetail({ signal, isLive, isDemo }: Props) {
       <h3>Record details</h3>
       <p className="detail-copy">{signal.detail}</p>
       {signal.priority && <div className="detail-priority"><span>Priority</span><strong>{signal.priority}</strong></div>}
-      {signal.type === 'issue' && <ResolutionAssistant signal={signal} isLive={isLive} isDemo={isDemo} />}
+      {signal.dueDate && <div className="detail-priority"><span>Due date</span><strong>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${signal.dueDate}T00:00:00Z`))}</strong></div>}
+      {signal.labels && signal.labels.length > 0 && <div className="detail-label-list" aria-label="Issue labels">{signal.labels.slice(0, 5).map((label) => <span key={label}>{label}</span>)}</div>}
+      {signal.type === 'issue' && <ResolutionAssistant signal={signal} isLive={isLive} isDemo={isDemo} onActionComplete={onActionComplete} />}
       <div className="detail-metadata">
         <div><span>Source</span><strong>{source}</strong></div>
         <div><span>Updated</span><strong><Clock3 size={14} aria-hidden="true" /><RelativeTime value={signal.updatedAt} /></strong></div>

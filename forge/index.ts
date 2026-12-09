@@ -8,6 +8,8 @@ import Resolver from '@forge/resolver'
     status?: { name?: string; statusCategory?: { name?: string } }
     assignee?: { accountId?: string; displayName?: string } | null
     priority?: { name?: string } | null
+    duedate?: string | null
+    labels?: string[]
     updated?: string
     issuetype?: { name?: string }
   }
@@ -72,7 +74,7 @@ resolver.define('getTeamContext', async ({ context }) => {
       body: JSON.stringify({
         jql: `project = "${projectKey}" ORDER BY updated DESC`,
         maxResults: 50,
-        fields: ['summary', 'status', 'assignee', 'updated', 'issuetype', 'priority'],
+        fields: ['summary', 'status', 'assignee', 'updated', 'issuetype', 'priority', 'duedate', 'labels'],
       }),
     })
 
@@ -97,6 +99,9 @@ resolver.define('getTeamContext', async ({ context }) => {
         statusCategory,
         priority,
         assigneeAccountId: issue.fields.assignee?.accountId,
+        assigneeDisplayName: issue.fields.assignee?.displayName ?? 'Unassigned',
+        dueDate: issue.fields.duedate ?? undefined,
+        labels: issue.fields.labels ?? [],
         updatedAt: issue.fields.updated,
         tone: /done|resolved|closed/i.test(statusCategory ?? status) ? 'teal' as const : /blocked|high|highest|critical/i.test(`${status} ${priority ?? ''}`) ? 'rose' as const : 'blue' as const,
         detail: [`${issueType} in ${status}.`, priority ? `Priority: ${priority}.` : '', `Assignee: ${assignee}.`].filter(Boolean).join(' '),
@@ -168,6 +173,7 @@ type JiraIssueOwnershipResponse = { key?: string; fields?: { project?: { key?: s
 type JiraActionRequest =
   | { issueKey: string; type: 'comment'; comment: string }
   | { issueKey: string; type: 'transition'; transitionId: string; expectedStatus: string }
+  | { issueKey: string; type: 'assignToMe' }
 
 function getProjectKey(context: unknown) {
   const projectKey = (context as ForgeContext).extension?.project?.key
@@ -194,6 +200,14 @@ async function getIssueInProject(issueKey: string, projectKey: string) {
   if (issue.key !== issueKey || issue.fields?.project?.key !== projectKey) {
     throw new Error('This issue no longer belongs to the active Jira project.')
   }
+}
+
+async function getCurrentUserAccountId() {
+  const response = await api.asUser().requestJira(route`/rest/api/3/myself`, { headers: { Accept: 'application/json' } })
+  if (!response.ok) throw new Error(`Jira could not verify the current user (HTTP ${response.status}).`)
+  const user = (await response.json()) as AtlassianUser
+  if (!user.accountId) throw new Error('Jira did not return an account identifier for the current user.')
+  return user.accountId
 }
 
 async function getCurrentTransitions(issueKey: string) {
@@ -258,6 +272,20 @@ resolver.define('approveJiraAction', async ({ payload, context }) => {
     )
     if (!response.ok) throw new Error(`Jira did not apply the approved transition (HTTP ${response.status}).`)
     return { message: `Approved transition applied: ${issueKey} → ${selected.to?.name}.` }
+  }
+
+  if (action.type === 'assignToMe') {
+    const accountId = await getCurrentUserAccountId()
+    const response = await api.asUser().requestJira(
+      route`/rest/api/3/issue/${issueKey}/assignee`,
+      {
+        method: 'PUT',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accountId }),
+      },
+    )
+    if (!response.ok) throw new Error(`Jira did not assign the approved issue (HTTP ${response.status}).`)
+    return { message: `Approved assignment applied: ${issueKey} is now assigned to you.` }
   }
 
   throw new Error('This Jira action is not supported.')

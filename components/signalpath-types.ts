@@ -12,6 +12,9 @@ export type Signal = {
   statusCategory?: string
   priority?: string
   assigneeAccountId?: string
+  assigneeDisplayName?: string
+  dueDate?: string
+  labels?: string[]
   tone: 'teal' | 'amber' | 'rose' | 'blue' | 'slate'
   detail: string
   updatedAt?: string
@@ -26,12 +29,13 @@ export type ForgeTeamContext = {
   updatedAt: string
 }
 
-export type WorkspaceView = 'Overview' | 'Work items' | 'Documents'
+export type WorkspaceView = 'Overview' | 'Risk radar' | 'Work items' | 'Documents'
 
 export type StatusFilter = 'All work' | 'Open work' | 'Resolved' | 'Assigned to me'
 
 export const navigationItems: { label: WorkspaceView; description: string }[] = [
   { label: 'Overview', description: 'Live project context' },
+  { label: 'Risk radar', description: 'Delivery risks and next actions' },
   { label: 'Work items', description: 'Jira issues' },
   { label: 'Documents', description: 'Confluence pages' },
 ]

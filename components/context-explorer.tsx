@@ -20,6 +20,7 @@ type Props = {
 
 const viewTitles: Record<WorkspaceView, string> = {
   Overview: 'Project records',
+  'Risk radar': 'Jira risk signals',
   'Work items': 'Jira issues',
   Documents: 'Confluence pages',
 }
