@@ -255,6 +255,21 @@ h1 { max-width: 790px; margin: 9px 0 5px; color: var(--foreground); font-size: c
 .resolution-safety { margin: 0; color: var(--muted-foreground); font-size: 14px; line-height: 1.45; }
 .resolution-message { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--primary); line-height: 1.45; }
 .resolution-message svg { flex: 0 0 auto; margin-top: 2px; }
+.jira-action-review { display: flex; flex-direction: column; gap: 12px; padding-top: 4px; }
+.jira-action-tabs { display: flex; gap: 7px; }
+.jira-action-tabs button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 9px; border: 1px solid var(--border); border-radius: 7px; color: var(--muted-foreground); background: var(--surface); cursor: pointer; }
+.jira-action-tabs button.active { border-color: var(--primary); color: var(--primary); background: var(--muted); }
+.jira-action-field { display: flex; flex-direction: column; gap: 6px; color: var(--foreground); font-weight: 620; }
+.jira-action-field textarea, .jira-action-field select { width: 100%; min-height: 40px; padding: 9px 10px; border: 1px solid var(--border); border-radius: 7px; color: var(--foreground); background: var(--surface); font: inherit; font-weight: 450; line-height: 1.5; }
+.jira-action-field textarea { resize: vertical; }
+.jira-action-field textarea:focus-visible, .jira-action-field select:focus-visible, .jira-action-tabs button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.jira-action-field small { color: var(--muted-foreground); font-weight: 450; }
+.jira-action-field p { margin: 0; color: var(--muted-foreground); font-weight: 450; }
+.jira-action-approval { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+.jira-action-approval p { margin: 0; color: var(--muted-foreground); line-height: 1.5; }
+.jira-action-approval .resolution-button { min-height: 40px; }
+.resolution-button:disabled { cursor: not-allowed; opacity: .55; }
+.resolution-error { color: var(--primary); }
 .detail-metadata { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin-top: 19px; padding-top: 15px; border-top: 1px solid var(--border); }
 .detail-metadata > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .detail-metadata span { color: var(--muted-foreground); }

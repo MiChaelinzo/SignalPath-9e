@@ -162,4 +162,105 @@ resolver.define('getTeamContext', async ({ context }) => {
   }
 })
 
+type JiraTransition = { id: string; name: string; to?: { name?: string } }
+type JiraTransitionsResponse = { transitions?: JiraTransition[] }
+type JiraIssueOwnershipResponse = { key?: string; fields?: { project?: { key?: string } } }
+type JiraActionRequest =
+  | { issueKey: string; type: 'comment'; comment: string }
+  | { issueKey: string; type: 'transition'; transitionId: string; expectedStatus: string }
+
+function getProjectKey(context: unknown) {
+  const projectKey = (context as ForgeContext).extension?.project?.key
+  if (!projectKey || !/^[A-Z][A-Z0-9_]{0,9}$/.test(projectKey)) {
+    throw new Error('Open SignalPath from a Jira project page before preparing an action.')
+  }
+  return projectKey
+}
+
+function getIssueKey(value: unknown, projectKey: string) {
+  if (typeof value !== 'string' || !/^[A-Z][A-Z0-9_]{0,9}-[1-9][0-9]*$/.test(value) || !value.startsWith(`${projectKey}-`)) {
+    throw new Error('This issue is outside the active Jira project.')
+  }
+  return value
+}
+
+async function getIssueInProject(issueKey: string, projectKey: string) {
+  const response = await api.asUser().requestJira(
+    route`/rest/api/3/issue/${issueKey}?fields=project,key`,
+    { headers: { Accept: 'application/json' } },
+  )
+  if (!response.ok) throw new Error(`Jira could not verify this issue (HTTP ${response.status}).`)
+  const issue = (await response.json()) as JiraIssueOwnershipResponse
+  if (issue.key !== issueKey || issue.fields?.project?.key !== projectKey) {
+    throw new Error('This issue no longer belongs to the active Jira project.')
+  }
+}
+
+async function getCurrentTransitions(issueKey: string) {
+  const response = await api.asUser().requestJira(
+    route`/rest/api/3/issue/${issueKey}/transitions`,
+    { headers: { Accept: 'application/json' } },
+  )
+  if (!response.ok) throw new Error(`Jira could not load available transitions (HTTP ${response.status}).`)
+  const data = (await response.json()) as JiraTransitionsResponse
+  return (data.transitions ?? []).filter((item) => item.id && item.name && item.to?.name)
+}
+
+resolver.define('getIssueTransitions', async ({ payload, context }) => {
+  const projectKey = getProjectKey(context)
+  const issueKey = getIssueKey((payload as { issueKey?: unknown })?.issueKey, projectKey)
+  await getIssueInProject(issueKey, projectKey)
+  return { transitions: await getCurrentTransitions(issueKey) }
+})
+
+resolver.define('approveJiraAction', async ({ payload, context }) => {
+  const projectKey = getProjectKey(context)
+  const action = payload as JiraActionRequest
+  const issueKey = getIssueKey(action?.issueKey, projectKey)
+  await getIssueInProject(issueKey, projectKey)
+
+  if (action.type === 'comment') {
+    if (typeof action.comment !== 'string' || !action.comment.trim() || action.comment.trim().length > 10000) {
+      throw new Error('Enter a comment between 1 and 10,000 characters.')
+    }
+    const response = await api.asUser().requestJira(
+      route`/rest/api/3/issue/${issueKey}/comment`,
+      {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          body: {
+            type: 'doc',
+            version: 1,
+            content: [{ type: 'paragraph', content: [{ type: 'text', text: action.comment.trim() }] }],
+          },
+        }),
+      },
+    )
+    if (!response.ok) throw new Error(`Jira did not post the approved comment (HTTP ${response.status}).`)
+    return { message: `Approved comment posted to ${issueKey}.` }
+  }
+
+  if (action.type === 'transition') {
+    if (typeof action.transitionId !== 'string' || !/^[0-9]+$/.test(action.transitionId) || typeof action.expectedStatus !== 'string') {
+      throw new Error('Choose a valid Jira transition before approving it.')
+    }
+    const transitions = await getCurrentTransitions(issueKey)
+    const selected = transitions.find((item) => item.id === action.transitionId && item.to?.name === action.expectedStatus)
+    if (!selected) throw new Error('That transition is no longer available. Review the current options and approve again.')
+    const response = await api.asUser().requestJira(
+      route`/rest/api/3/issue/${issueKey}/transitions`,
+      {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transition: { id: selected.id } }),
+      },
+    )
+    if (!response.ok) throw new Error(`Jira did not apply the approved transition (HTTP ${response.status}).`)
+    return { message: `Approved transition applied: ${issueKey} → ${selected.to?.name}.` }
+  }
+
+  throw new Error('This Jira action is not supported.')
+})
+
 export const handler = resolver.getDefinitions()
