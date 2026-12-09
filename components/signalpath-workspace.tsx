@@ -6,6 +6,7 @@ import { Activity, ArrowRight, BookOpen, Check, CircleHelp, Link2, Search, Shiel
 import { createDemoContext } from './demo-context'
 import { ContextExplorer } from './context-explorer'
 import { ProjectPulse } from './project-pulse'
+import { SignalConstellation } from './signal-constellation'
 import { SignalDetail } from './signal-detail'
 import { SignalPathSidebar } from './signalpath-sidebar'
 import { formatRelativeDate, isResolvedSignal, type ForgeTeamContext, type Signal, type StatusFilter, type WorkspaceView } from './signalpath-types'
@@ -245,10 +246,10 @@ export function SignalPathWorkspace({ initialMode = 'live', demoReference }: { i
             <div>
               <div className="eyebrow"><span className="eyebrow-line" />{isDemo ? 'SIGNALPATH MISSION CONTROL · DEMO' : 'SIGNALPATH MISSION CONTROL · LIVE'}</div>
               <h1>{projectKey ? activeView === 'Overview' ? `${projectKey} delivery, in focus` : `${projectKey} ${activeView.toLowerCase()}` : 'Delivery intelligence, in the moment.'}</h1>
-              <p className="welcome-subtitle">{isDemo ? 'A decision-ready view of a fictional Atlassian project. Follow a delivery signal from Jira evidence to an AI-assisted next step.' : projectKey ? `A current read on ${projectKey}, grounded in the Jira issues and Confluence references your Atlassian account can access.` : 'Open SignalPath from a Jira project to turn your Atlassian context into evidence-led next steps.'}</p>
+              <p className="welcome-subtitle">{isDemo ? 'Explore a fictional Jira project, from risk signal to approved next step.' : projectKey ? `A current read on ${projectKey}, grounded in the Jira issues and Confluence references your Atlassian account can access.` : 'Open SignalPath from a Jira project to turn your Atlassian context into evidence-led next steps.'}</p>
             </div>
             <div className="welcome-actions">
-              <button className="secondary-button" type="button" onClick={syncAtlassian} disabled={isValidating}><Link2 size={16} />{isValidating ? 'Refreshing…' : isDemo ? 'Load live project' : 'Refresh data'}</button>
+              <button className={`secondary-button ${isDemo ? 'demo-load-live' : ''}`} type="button" onClick={syncAtlassian} disabled={isValidating}><Link2 size={16} />{isValidating ? 'Refreshing…' : isDemo ? 'Load live project' : 'Refresh data'}</button>
               <button className="primary-button" type="button" onClick={openBrief} disabled={!hasContext || visibleSignals.length === 0}><Sparkles size={16} />Create project brief<ArrowRight size={16} /></button>
             </div>
           </section>
@@ -289,6 +290,8 @@ export function SignalPathWorkspace({ initialMode = 'live', demoReference }: { i
 
           {workspaceContext && (
             <>
+              {activeView === 'Overview' && <SignalConstellation projectKey={projectKey ?? 'PROJECT'} signals={currentSignals} isDemo={isDemo} selectedId={selectedSignal?.id} onSelect={(signal) => setSelectedId(signal.id)} />}
+
               <section className="metrics-grid" aria-label={isDemo ? 'Sample project summary' : 'Live project summary'}>
                 <article className="metric-card"><div className="metric-top"><span>Jira issues</span><Target size={17} /></div><div className="metric-value">{jiraCount}</div><div className="metric-foot">{isDemo ? 'Fictional sample issues' : 'Most recently updated · up to 50'}</div></article>
                 <article className="metric-card"><div className="metric-top"><span>In progress</span><Activity size={17} /></div><div className="metric-value">{inProgressCount}</div><div className="metric-foot">{isDemo ? 'Sample Jira statuses' : 'From Jira status categories'}</div></article>
