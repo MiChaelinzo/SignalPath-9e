@@ -2,7 +2,8 @@
 
 import { ArrowDownToLine, ArrowUpRight, Clock3, FileText, Search, Target } from 'lucide-react'
 import type { RefObject } from 'react'
-import { formatRelativeDate, getSignalSource, type Signal, type WorkspaceView } from './signalpath-types'
+import { getSignalSource, type Signal, type WorkspaceView } from './signalpath-types'
+import { RelativeTime } from './relative-time'
 
 type Props = {
   signals: Signal[]
@@ -62,7 +63,7 @@ export function ContextExplorer({ signals, selectedId, query, activeView, search
                 </button>
                 <span className="source-cell"><span className={`source-icon mini ${source === 'Jira' ? 'jira' : 'confluence'}`}>{source === 'Jira' ? 'J' : 'C'}</span>{source}</span>
                 <span className={`status-chip ${signal.tone}`}>{signal.status}</span>
-                {assignedToMe ? <span className="assigned-chip">{isDemo ? 'Sample' : 'Mine'}</span> : <span className="updated-cell"><Clock3 size={14} aria-hidden="true" />{formatRelativeDate(signal.updatedAt)}</span>}
+                {assignedToMe ? <span className="assigned-chip">{isDemo ? 'Sample' : 'Mine'}</span> : <span className="updated-cell"><Clock3 size={14} aria-hidden="true" /><RelativeTime value={signal.updatedAt} /></span>}
                 {signal.sourceUrl ? (
                   <a className="source-link" href={signal.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open ${signal.id} in ${source}`}>
                     <ArrowUpRight size={16} aria-hidden="true" />

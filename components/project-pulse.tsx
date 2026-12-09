@@ -1,7 +1,8 @@
 'use client'
 
 import { Activity, ArrowUpRight, BookOpen, CircleAlert, Clock3, FileText, Target } from 'lucide-react'
-import { formatRelativeDate, isResolvedSignal, type Signal } from './signalpath-types'
+import { isResolvedSignal, type Signal } from './signalpath-types'
+import { RelativeTime } from './relative-time'
 
 type Props = {
   signals: Signal[]
@@ -50,7 +51,7 @@ function SignalButton({ signal, onSelect, compact = false }: { signal: Signal; o
         <strong>{signal.title}</strong>
         <span><span className="pulse-record-id">{signal.id}</span><i>·</i>{signal.status}</span>
       </span>
-      <span className="pulse-record-meta">{signal.priority && !isDocument ? <span className={`pulse-priority ${priorityScore(signal.priority) >= 4 ? 'is-urgent' : ''}`}>{signal.priority}</span> : <span>{formatRelativeDate(signal.updatedAt)}</span>}<ArrowUpRight size={15} aria-hidden="true" /></span>
+      <span className="pulse-record-meta">{signal.priority && !isDocument ? <span className={`pulse-priority ${priorityScore(signal.priority) >= 4 ? 'is-urgent' : ''}`}>{signal.priority}</span> : <RelativeTime value={signal.updatedAt} />}<ArrowUpRight size={15} aria-hidden="true" /></span>
     </button>
   )
 }

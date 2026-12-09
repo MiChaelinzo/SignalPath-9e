@@ -10,6 +10,7 @@ import { SignalDetail } from './signal-detail'
 import { SignalPathSidebar } from './signalpath-sidebar'
 import { formatRelativeDate, isResolvedSignal, type ForgeTeamContext, type Signal, type StatusFilter, type WorkspaceView } from './signalpath-types'
 import { TeamBriefDialog } from './team-brief-dialog'
+import { RelativeTime } from './relative-time'
 
 async function fetchTeamContext() {
   const { invoke } = await import('@forge/bridge')
@@ -254,7 +255,7 @@ export function SignalPathWorkspace({ initialMode = 'live' }: { initialMode?: 'l
               <div className="banner-copy">
                 <div className="banner-kicker">AUTHENTICATED ATLASSIAN CONTEXT <span>·</span> {projectKey}</div>
                 <strong>{currentSignals.length} live records from {connectedSourceLabels}.</strong>
-                <p>Requests use your Atlassian identity and project permissions. Last refreshed {formatRelativeDate(forgeContext.updatedAt)}.</p>
+                <p>Requests use your Atlassian identity and project permissions. Last refreshed <RelativeTime value={forgeContext.updatedAt} />.</p>
               </div>
             </section>
           ) : (
@@ -306,7 +307,7 @@ export function SignalPathWorkspace({ initialMode = 'live' }: { initialMode?: 'l
                     isDemo={isDemo}
                   />
                   {exportMessage && <p className="export-status" role="status">{exportMessage}</p>}
-                  <div className="explorer-footer"><span><span className={`freshness-dot ${isDemo ? 'is-sample' : ''}`} />{isDemo ? `Sample snapshot · ${formatRelativeDate(workspaceContext.updatedAt)}` : isValidating ? 'Refreshing live data…' : `Synced ${formatRelativeDate(workspaceContext.updatedAt)}`}</span><span>{visibleSignals.length} shown</span></div>
+                  <div className="explorer-footer"><span><span className={`freshness-dot ${isDemo ? 'is-sample' : ''}`} />{isDemo ? <>Sample snapshot · <RelativeTime value={workspaceContext.updatedAt} /></> : isValidating ? 'Refreshing live data…' : <>Synced <RelativeTime value={workspaceContext.updatedAt} /></>}</span><span>{visibleSignals.length} shown</span></div>
                 </div>
                 <SignalDetail signal={selectedSignal} isLive={isLive} isDemo={isDemo} />
               </section>

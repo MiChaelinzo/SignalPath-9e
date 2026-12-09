@@ -1,7 +1,9 @@
 'use client'
 
 import { ArrowUpRight, BookOpen, Clock3, FileText, Target } from 'lucide-react'
-import { formatRelativeDate, getSignalSource, type Signal } from './signalpath-types'
+import { getSignalSource, type Signal } from './signalpath-types'
+import { RelativeTime } from './relative-time'
+import { ResolutionAssistant } from './resolution-assistant'
 
 type Props = { signal: Signal | null; isLive: boolean; isDemo: boolean }
 
@@ -39,9 +41,10 @@ export function SignalDetail({ signal, isLive, isDemo }: Props) {
       <h3>Record details</h3>
       <p className="detail-copy">{signal.detail}</p>
       {signal.priority && <div className="detail-priority"><span>Priority</span><strong>{signal.priority}</strong></div>}
+      {signal.type === 'issue' && <ResolutionAssistant signal={signal} isLive={isLive} isDemo={isDemo} />}
       <div className="detail-metadata">
         <div><span>Source</span><strong>{source}</strong></div>
-        <div><span>Updated</span><strong><Clock3 size={14} aria-hidden="true" />{formatRelativeDate(signal.updatedAt)}</strong></div>
+        <div><span>Updated</span><strong><Clock3 size={14} aria-hidden="true" /><RelativeTime value={signal.updatedAt} /></strong></div>
       </div>
       {signal.sourceUrl ? (
         <a className="source-open-button" href={signal.sourceUrl} target="_blank" rel="noopener noreferrer">

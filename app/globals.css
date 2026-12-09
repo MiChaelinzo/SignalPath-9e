@@ -242,6 +242,19 @@ h1 { max-width: 790px; margin: 9px 0 5px; color: var(--foreground); font-size: c
 .detail-rule { height: 1px; margin: 19px 0; background: var(--border); }
 .detail-panel h3 { margin: 0 0 6px; color: var(--foreground); font-size: 14px; font-weight: 700; }
 .detail-copy { margin: 0; color: var(--muted-foreground); line-height: 1.6; }
+.resolution-assistant { display: flex; flex-direction: column; gap: 11px; margin-top: 18px; padding: 13px; border: 1px solid var(--border); border-radius: 11px; background: var(--background); }
+.resolution-heading { display: flex; align-items: center; gap: 9px; }
+.resolution-icon { display: grid; flex: 0 0 31px; width: 31px; height: 31px; place-items: center; border-radius: 8px; color: var(--primary); background: var(--muted); }
+.resolution-heading h3 { margin: 0; color: var(--foreground); font-size: 14px; font-weight: 680; }
+.resolution-heading p { margin: 1px 0 0; color: var(--muted-foreground); }
+.resolution-actions { display: flex; flex-direction: column; gap: 7px; }
+.resolution-button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 37px; padding: 0 9px; border: 1px solid var(--border); border-radius: 8px; color: var(--foreground); background: var(--surface); font-weight: 620; cursor: pointer; }
+.resolution-button:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+.resolution-button.resolution-primary { border-color: var(--primary); color: var(--surface); background: var(--primary); }
+.resolution-button.resolution-primary:hover:not(:disabled) { border-color: var(--foreground); background: var(--foreground); }
+.resolution-safety { margin: 0; color: var(--muted-foreground); font-size: 14px; line-height: 1.45; }
+.resolution-message { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--primary); line-height: 1.45; }
+.resolution-message svg { flex: 0 0 auto; margin-top: 2px; }
 .detail-metadata { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin-top: 19px; padding-top: 15px; border-top: 1px solid var(--border); }
 .detail-metadata > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .detail-metadata span { color: var(--muted-foreground); }
