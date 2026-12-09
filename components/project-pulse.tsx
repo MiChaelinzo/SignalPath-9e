@@ -5,6 +5,7 @@ import { formatRelativeDate, isResolvedSignal, type Signal } from './signalpath-
 
 type Props = {
   signals: Signal[]
+  isDemo: boolean
   onSelect: (signal: Signal) => void
 }
 
@@ -54,7 +55,7 @@ function SignalButton({ signal, onSelect, compact = false }: { signal: Signal; o
   )
 }
 
-export function ProjectPulse({ signals, onSelect }: Props) {
+export function ProjectPulse({ signals, isDemo, onSelect }: Props) {
   const attention = signals
     .filter(isWorthReviewing)
     .sort((a, b) => reviewScore(b) - reviewScore(a) || updatedTime(a) - updatedTime(b))
@@ -67,8 +68,8 @@ export function ProjectPulse({ signals, onSelect }: Props) {
   return (
     <section className="project-pulse" aria-labelledby="pulse-heading">
       <div className="pulse-heading-row">
-        <div><span className="pulse-heading-icon"><Activity size={17} aria-hidden="true" /></span><div><p className="pulse-eyebrow">LIVE PROJECT READOUT</p><h2 id="pulse-heading">Project pulse</h2></div></div>
-        <span className="pulse-freshness"><span />Built from {signals.length} live records</span>
+        <div><span className="pulse-heading-icon"><Activity size={17} aria-hidden="true" /></span><div><p className="pulse-eyebrow">{isDemo ? 'DEMO PROJECT READOUT' : 'LIVE PROJECT READOUT'}</p><h2 id="pulse-heading">Project pulse</h2></div></div>
+        <span className="pulse-freshness"><span />Built from {signals.length} {isDemo ? 'sample' : 'live'} records</span>
       </div>
       <div className="pulse-grid">
         <article className="pulse-card attention-card">

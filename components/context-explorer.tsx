@@ -14,6 +14,7 @@ type Props = {
   onSelect: (signal: Signal) => void
   onExport: () => void
   currentAccountId?: string
+  isDemo: boolean
 }
 
 const viewTitles: Record<WorkspaceView, string> = {
@@ -22,13 +23,13 @@ const viewTitles: Record<WorkspaceView, string> = {
   Documents: 'Confluence pages',
 }
 
-export function ContextExplorer({ signals, selectedId, query, activeView, searchRef, onQueryChange, onSelect, onExport, currentAccountId }: Props) {
+export function ContextExplorer({ signals, selectedId, query, activeView, searchRef, onQueryChange, onSelect, onExport, currentAccountId, isDemo }: Props) {
   return (
     <section className="panel context-panel" aria-labelledby="context-heading">
       <div className="panel-heading context-heading">
         <div>
           <div className="panel-title-row"><h2 id="context-heading">{viewTitles[activeView]}</h2><span className="count-pill">{signals.length}</span></div>
-          <p>{signals.length === 1 ? 'One live record' : `${signals.length} live records`}</p>
+          <p>{isDemo ? `${signals.length} sample ${signals.length === 1 ? 'record' : 'records'}` : signals.length === 1 ? 'One live record' : `${signals.length} live records`}</p>
         </div>
         <button className="export-button" type="button" onClick={onExport} disabled={signals.length === 0}>
           <ArrowDownToLine size={16} aria-hidden="true" /><span>Export</span>
@@ -48,7 +49,7 @@ export function ContextExplorer({ signals, selectedId, query, activeView, search
       </label>
 
       {signals.length ? (
-        <div className="context-list" role="list" aria-label="Live project records">
+        <div className="context-list" role="list" aria-label={isDemo ? 'Sample project records' : 'Live project records'}>
           {signals.map((signal) => {
             const SourceIcon = signal.type === 'document' ? FileText : Target
             const source = getSignalSource(signal)
@@ -61,7 +62,7 @@ export function ContextExplorer({ signals, selectedId, query, activeView, search
                 </button>
                 <span className="source-cell"><span className={`source-icon mini ${source === 'Jira' ? 'jira' : 'confluence'}`}>{source === 'Jira' ? 'J' : 'C'}</span>{source}</span>
                 <span className={`status-chip ${signal.tone}`}>{signal.status}</span>
-                {assignedToMe ? <span className="assigned-chip">Mine</span> : <span className="updated-cell"><Clock3 size={14} aria-hidden="true" />{formatRelativeDate(signal.updatedAt)}</span>}
+                {assignedToMe ? <span className="assigned-chip">{isDemo ? 'Sample' : 'Mine'}</span> : <span className="updated-cell"><Clock3 size={14} aria-hidden="true" />{formatRelativeDate(signal.updatedAt)}</span>}
                 {signal.sourceUrl ? (
                   <a className="source-link" href={signal.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open ${signal.id} in ${source}`}>
                     <ArrowUpRight size={16} aria-hidden="true" />

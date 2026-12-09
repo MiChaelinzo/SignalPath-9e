@@ -8,7 +8,7 @@ const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono'
 
 export const metadata: Metadata = {
   title: 'SignalPath — Jira project intelligence',
-  description: 'A live Jira and Confluence workspace that uses your Atlassian account and project permissions to surface work and related documentation.',
+  description: 'A Jira and Confluence workspace with live Atlassian data and a shareable sample demo for judges and teammates.',
   generator: 'v0.app',
   icons: {
     icon: [

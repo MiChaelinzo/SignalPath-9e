@@ -7,6 +7,7 @@ type Props = {
   activeView: WorkspaceView
   context: ForgeTeamContext | null
   isConnected: boolean
+  isDemo: boolean
   onNavigate: (view: WorkspaceView) => void
 }
 
@@ -16,7 +17,7 @@ const navIcons = {
   Documents: FileText,
 }
 
-export function SignalPathSidebar({ activeView, context, isConnected, onNavigate }: Props) {
+export function SignalPathSidebar({ activeView, context, isConnected, isDemo, onNavigate }: Props) {
   const counts: Partial<Record<WorkspaceView, number>> = {
     'Work items': context?.signals.filter((signal) => signal.type === 'issue').length,
     Documents: context?.signals.filter((signal) => signal.type === 'document').length,
@@ -31,11 +32,11 @@ export function SignalPathSidebar({ activeView, context, isConnected, onNavigate
 
       <div className="workspace-switcher">
         <span className="workspace-avatar">{context?.projectKey?.slice(0, 1) ?? 'S'}</span>
-        <span className="workspace-meta"><strong>{context?.projectKey ? `${context.projectKey} project` : 'Jira project'}</strong><small>{context ? 'Live project context' : 'Waiting for Atlassian'}</small></span>
-        <span className={`connection-indicator ${isConnected ? 'is-connected' : ''}`} title={isConnected ? 'Atlassian connected' : 'Waiting for Jira project context'} />
+        <span className="workspace-meta"><strong>{context?.projectKey ? `${context.projectKey} project` : 'Jira project'}</strong><small>{isDemo ? 'Sample project' : context ? 'Live project context' : 'Waiting for Atlassian'}</small></span>
+        <span className={`connection-indicator ${isConnected ? 'is-connected' : ''} ${isDemo ? 'is-demo' : ''}`} title={isDemo ? 'Sample project data' : isConnected ? 'Atlassian connected' : 'Waiting for Jira project context'} />
       </div>
 
-      {context?.user && <div className="sidebar-account"><span className="account-avatar">{initialsForName(context.user.displayName)}</span><span className="account-name">{context.user.displayName}<small>Signed in with Atlassian</small></span></div>}
+      {context?.user && !isDemo && <div className="sidebar-account"><span className="account-avatar">{initialsForName(context.user.displayName)}</span><span className="account-name">{context.user.displayName}<small>Signed in with Atlassian</small></span></div>}
 
       <p className="side-label">PROJECT</p>
       <nav className="side-nav" aria-label="Workspace navigation">
@@ -61,11 +62,11 @@ export function SignalPathSidebar({ activeView, context, isConnected, onNavigate
 
       <div className="sidebar-sources">
         <p className="side-label">ATLASSIAN DATA</p>
-        <div className="source-item"><span className="source-icon jira">J</span><span>Jira</span><span className={`source-state ${context?.sources.jira ? 'is-connected' : ''}`}>{context ? context.sources.jira ? 'Live' : 'Limited' : 'Waiting'}</span></div>
-        <div className="source-item"><span className="source-icon confluence">C</span><span>Confluence</span><span className={`source-state ${context?.sources.confluence ? 'is-connected' : ''}`}>{context ? context.sources.confluence ? 'Live' : 'Limited' : 'Waiting'}</span></div>
+        <div className="source-item"><span className="source-icon jira">J</span><span>Jira</span><span className={`source-state ${context?.sources.jira ? 'is-connected' : ''}`}>{isDemo ? 'Sample' : context ? context.sources.jira ? 'Live' : 'Limited' : 'Waiting'}</span></div>
+        <div className="source-item"><span className="source-icon confluence">C</span><span>Confluence</span><span className={`source-state ${context?.sources.confluence ? 'is-connected' : ''}`}>{isDemo ? 'Sample' : context ? context.sources.confluence ? 'Live' : 'Limited' : 'Waiting'}</span></div>
       </div>
 
-      <div className="sidebar-footnote"><Link2 size={15} aria-hidden="true" /><span>Authenticated by Jira. Records respect your Atlassian access and remain read-only.</span></div>
+      <div className="sidebar-footnote"><Link2 size={15} aria-hidden="true" /><span>{isDemo ? 'Fictional sample data for demonstration. No Atlassian account is connected.' : 'Authenticated by Jira. Records respect your Atlassian access and remain read-only.'}</span></div>
     </aside>
   )
 }

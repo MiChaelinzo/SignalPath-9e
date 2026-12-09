@@ -3,7 +3,7 @@
 import { ArrowUpRight, BookOpen, Clock3, FileText, Target } from 'lucide-react'
 import { formatRelativeDate, getSignalSource, type Signal } from './signalpath-types'
 
-type Props = { signal: Signal | null; isLive: boolean }
+type Props = { signal: Signal | null; isLive: boolean; isDemo: boolean }
 
 const typeLabels = {
   issue: 'Jira issue',
@@ -15,7 +15,7 @@ const icons = {
   document: FileText,
 }
 
-export function SignalDetail({ signal, isLive }: Props) {
+export function SignalDetail({ signal, isLive, isDemo }: Props) {
   if (!signal) {
     return (
       <aside className="detail-panel empty-detail">
@@ -49,7 +49,7 @@ export function SignalDetail({ signal, isLive }: Props) {
         </a>
       ) : (
         <div className="source-hint" role="note">
-          <span>{isLive ? 'The source did not return a direct link for this record.' : 'Open SignalPath from Jira to load a live source link.'}</span>
+          <span>{isDemo ? 'Fictional sample record; it is not linked to Jira.' : isLive ? 'The source did not return a direct link for this record.' : 'Open SignalPath from Jira to load a live source link.'}</span>
         </div>
       )}
     </aside>

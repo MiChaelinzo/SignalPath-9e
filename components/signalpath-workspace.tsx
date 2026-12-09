@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import useSWR from 'swr'
-import { Activity, ArrowRight, BookOpen, Check, CircleHelp, FileText, Link2, Search, Sparkles, Target } from 'lucide-react'
+import { Activity, ArrowRight, BookOpen, Check, CircleHelp, Link2, Search, Sparkles, Target } from 'lucide-react'
+import { DEMO_CONTEXT } from './demo-context'
 import { ContextExplorer } from './context-explorer'
 import { ProjectPulse } from './project-pulse'
 import { SignalDetail } from './signal-detail'
@@ -20,11 +21,11 @@ async function fetchTeamContext() {
   return context
 }
 
-function createBrief(signals: Signal[], projectKey: string, updatedAt: string) {
+function createBrief(signals: Signal[], projectKey: string, updatedAt: string, isDemo: boolean) {
   return [
-    `SignalPath project brief · ${projectKey}`,
+    `SignalPath ${isDemo ? 'demo project brief' : 'project brief'} · ${projectKey}`,
     `Retrieved ${new Date(updatedAt).toLocaleString()}`,
-    `Live Atlassian records: ${signals.length}`,
+    `${isDemo ? 'Sample records' : 'Live Atlassian records'}: ${signals.length}`,
     '',
     ...signals.map((signal) => `${signal.id} — ${signal.title}\n${signal.status} · ${signal.subtitle}\n${signal.detail}${signal.sourceUrl ? `\n${signal.sourceUrl}` : ''}`),
   ].join('\n')
@@ -46,7 +47,7 @@ function isOpenWork(signal: Signal) {
   return signal.type === 'issue' && !isResolvedSignal(signal)
 }
 
-export function SignalPathWorkspace() {
+export function SignalPathWorkspace({ initialMode = 'live' }: { initialMode?: 'live' | 'demo' }) {
   const [activeView, setActiveView] = useState<WorkspaceView>('Overview')
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('All work')
@@ -56,18 +57,22 @@ export function SignalPathWorkspace() {
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle')
   const [exportMessage, setExportMessage] = useState('')
   const [refreshError, setRefreshError] = useState('')
+  const [isDemoMode, setIsDemoMode] = useState(initialMode === 'demo')
   const searchRef = useRef<HTMLInputElement>(null)
   const { data: forgeContext, error, isLoading, isValidating, mutate } = useSWR<ForgeTeamContext, Error>(
     'signalpath:live-project-context',
-    fetchTeamContext,
+    initialMode === 'demo' ? null : fetchTeamContext,
     { revalidateOnReconnect: true, shouldRetryOnError: false },
   )
 
-  const currentSignals = forgeContext?.signals ?? []
-  const isLive = Boolean(forgeContext)
-  const projectKey = forgeContext?.projectKey
-  const connectedSourceLabels = forgeContext
-    ? Object.entries(forgeContext.sources).filter(([, connected]) => connected).map(([source]) => source === 'jira' ? 'Jira' : 'Confluence').join(' + ') || 'no readable sources'
+  const workspaceContext = isDemoMode ? DEMO_CONTEXT : forgeContext ?? null
+  const currentSignals = workspaceContext?.signals ?? []
+  const isLive = Boolean(forgeContext) && !isDemoMode
+  const isDemo = isDemoMode
+  const hasContext = Boolean(workspaceContext)
+  const projectKey = workspaceContext?.projectKey
+  const connectedSourceLabels = workspaceContext
+    ? Object.entries(workspaceContext.sources).filter(([, connected]) => connected).map(([source]) => source === 'jira' ? 'Jira' : 'Confluence').join(' + ') || 'no readable sources'
     : ''
 
   const visibleSignals = useMemo(() => currentSignals.filter((signal) => {
@@ -79,16 +84,16 @@ export function SignalPathWorkspace() {
     const matchesStatus = activeView === 'Documents' || statusFilter === 'All work'
       || (statusFilter === 'Open work' && isOpenWork(signal))
       || (statusFilter === 'Resolved' && signal.type === 'issue' && isResolvedSignal(signal))
-      || (statusFilter === 'Assigned to me' && signal.type === 'issue' && Boolean(forgeContext?.user?.accountId) && signal.assigneeAccountId === forgeContext?.user?.accountId)
+      || (statusFilter === 'Assigned to me' && signal.type === 'issue' && Boolean(workspaceContext?.user?.accountId) && signal.assigneeAccountId === workspaceContext?.user?.accountId)
     return matchesView && matchesQuery && matchesStatus
-  }), [activeView, currentSignals, forgeContext?.user?.accountId, query, statusFilter])
+  }), [activeView, currentSignals, query, statusFilter, workspaceContext?.user?.accountId])
 
   const selectedSignal = visibleSignals.find((signal) => signal.id === selectedId) ?? visibleSignals[0] ?? null
   const jiraCount = currentSignals.filter((signal) => signal.source === 'Jira').length
   const confluenceCount = currentSignals.filter((signal) => signal.source === 'Confluence').length
-  const assignedCount = currentSignals.filter((signal) => signal.type === 'issue' && signal.assigneeAccountId === forgeContext?.user?.accountId && Boolean(forgeContext?.user?.accountId)).length
+  const assignedCount = currentSignals.filter((signal) => signal.type === 'issue' && signal.assigneeAccountId === workspaceContext?.user?.accountId && Boolean(workspaceContext?.user?.accountId)).length
   const inProgressCount = currentSignals.filter((signal) => signal.type === 'issue' && (signal.statusCategory?.toLowerCase() === 'in progress' || /in progress/i.test(signal.status))).length
-  const errorMessage = refreshError || (error ? errorText(error) : '')
+  const errorMessage = isDemo ? '' : refreshError || (error ? errorText(error) : '')
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -109,12 +114,33 @@ export function SignalPathWorkspace() {
     if (selectedSignal && selectedSignal.id !== selectedId) setSelectedId(selectedSignal.id)
   }, [selectedId, selectedSignal])
 
+  const enterDemoMode = () => {
+    setIsDemoMode(true)
+    setActiveView('Overview')
+    setStatusFilter('All work')
+    setQuery('')
+    setSelectedId(DEMO_CONTEXT.signals[0]?.id ?? '')
+    setSyncMessage('')
+    setRefreshError('')
+  }
+
+  const exitDemoMode = () => {
+    setIsDemoMode(false)
+    setActiveView('Overview')
+    setStatusFilter('All work')
+    setQuery('')
+    setSelectedId('')
+    setSyncMessage('')
+    setRefreshError('')
+  }
+
   const syncAtlassian = async () => {
     setRefreshError('')
     setSyncMessage('Refreshing this project from Atlassian…')
     try {
       const context = await fetchTeamContext()
       await mutate(context, { revalidate: false })
+      setIsDemoMode(false)
       setSyncMessage(`Refreshed ${context.signals.length} records from ${Object.entries(context.sources).filter(([, connected]) => connected).map(([source]) => source === 'jira' ? 'Jira' : 'Confluence').join(' + ') || 'Atlassian'}.`)
     } catch (refreshFailure) {
       setRefreshError(errorText(refreshFailure))
@@ -145,16 +171,16 @@ export function SignalPathWorkspace() {
     const url = URL.createObjectURL(file)
     const link = document.createElement('a')
     link.href = url
-    link.download = `signalpath-${projectKey ?? 'project'}-context.csv`
+    link.download = `signalpath-${projectKey ?? 'project'}-${isDemo ? 'demo-' : ''}context.csv`
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-    setExportMessage(`Exported ${rows.length} live ${rows.length === 1 ? 'record' : 'records'}.`)
+    setExportMessage(`Exported ${rows.length} ${isDemo ? 'sample' : 'live'} ${rows.length === 1 ? 'record' : 'records'}.`)
   }
 
   const copyBrief = async () => {
-    if (!forgeContext || !projectKey) return
+    if (!workspaceContext || !projectKey) return
     try {
-      await navigator.clipboard.writeText(createBrief(visibleSignals, projectKey, forgeContext.updatedAt))
+      await navigator.clipboard.writeText(createBrief(visibleSignals, projectKey, workspaceContext.updatedAt, isDemo))
       setCopyState('copied')
     } catch {
       setCopyState('error')
@@ -162,12 +188,12 @@ export function SignalPathWorkspace() {
   }
 
   const downloadBrief = () => {
-    if (!forgeContext || !projectKey) return
-    const content = createBrief(visibleSignals, projectKey, forgeContext.updatedAt)
+    if (!workspaceContext || !projectKey) return
+    const content = createBrief(visibleSignals, projectKey, workspaceContext.updatedAt, isDemo)
     const url = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }))
     const link = document.createElement('a')
     link.href = url
-    link.download = `signalpath-${projectKey}-brief.txt`
+    link.download = `signalpath-${projectKey}-${isDemo ? 'demo-' : ''}brief.txt`
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
@@ -179,15 +205,16 @@ export function SignalPathWorkspace() {
 
   return (
     <main className="app-shell" id="overview">
-      <SignalPathSidebar activeView={activeView} context={forgeContext ?? null} isConnected={isLive} onNavigate={setActiveView} />
+      <SignalPathSidebar activeView={activeView} context={workspaceContext} isConnected={isLive} isDemo={isDemo} onNavigate={setActiveView} />
       <section className="main-area">
         <header className="topbar">
           <div className="breadcrumbs"><span>Workspace</span><span className="crumb-slash">/</span><strong>{activeView}</strong></div>
           <div className="top-actions">
-            <div className={`sync-state ${isLive ? 'is-live' : error ? 'is-unavailable' : ''}`} role="status" aria-live="polite"><span />{isLive ? `Live · ${projectKey}` : isLoading ? 'Connecting…' : error ? 'Open in Jira' : 'Loading…'}</div>
-            {forgeContext?.user && <div className="account-chip" title="Authenticated through your Atlassian account"><span className="account-avatar">{forgeContext.user.displayName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}</span><span className="account-name">{forgeContext.user.displayName}<small>Atlassian account</small></span></div>}
-            <button className="icon-button" type="button" aria-label="Focus context search" title={isLive ? 'Search (⌘K)' : 'Search becomes available after loading Jira records'} disabled={!isLive} onClick={() => searchRef.current?.focus()}><Search size={17} /></button>
-            <button className="help-chip" type="button" onClick={() => setSyncMessage('SignalPath uses the Atlassian session you are already signed into. Open this page from a Jira project; search with ⌘K or Ctrl+K.')}><CircleHelp size={16} /><span>Help</span></button>
+            <div className={`sync-state ${isDemo ? 'is-demo' : isLive ? 'is-live' : error ? 'is-unavailable' : ''}`} role="status" aria-live="polite"><span />{isDemo ? 'Demo · ATLAS' : isLive ? `Live · ${projectKey}` : isLoading ? 'Connecting…' : error ? 'Open in Jira' : 'Loading…'}</div>
+            {isLive && workspaceContext?.user && <div className="account-chip" title="Authenticated through your Atlassian account"><span className="account-avatar">{workspaceContext.user.displayName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}</span><span className="account-name">{workspaceContext.user.displayName}<small>Atlassian account</small></span></div>}
+            {isDemo && initialMode === 'demo' ? <a className="demo-mode-button is-active" href="/" aria-label="Open live workspace"><Sparkles size={15} aria-hidden="true" />Live workspace</a> : <button className={`demo-mode-button ${isDemo ? 'is-active' : ''}`} type="button" onClick={isDemo ? exitDemoMode : enterDemoMode} aria-pressed={isDemo}><Sparkles size={15} aria-hidden="true" />{isDemo ? 'Exit demo' : 'Explore demo'}</button>}
+            <button className="icon-button" type="button" aria-label="Focus context search" title={hasContext ? 'Search (⌘K)' : 'Search becomes available after loading project records'} disabled={!hasContext} onClick={() => searchRef.current?.focus()}><Search size={17} /></button>
+            <button className="help-chip" type="button" onClick={() => setSyncMessage(isDemo ? 'Demo mode uses clearly labeled sample records. Open SignalPath from a Jira project to see records from your Atlassian account.' : 'SignalPath uses the Atlassian session you are already signed into. Open this page from a Jira project; search with ⌘K or Ctrl+K.')}><CircleHelp size={16} /><span>Help</span></button>
           </div>
         </header>
 
@@ -200,18 +227,28 @@ export function SignalPathWorkspace() {
 
           <section className="welcome-row">
             <div>
-              <div className="eyebrow"><span className="eyebrow-line" /> LIVE PROJECT WORKSPACE</div>
+              <div className="eyebrow"><span className="eyebrow-line" />{isDemo ? 'DEMO WORKSPACE · SAMPLE DATA' : 'LIVE PROJECT WORKSPACE'}</div>
               <h1>{projectKey ? `${projectKey} project workspace` : 'Project context, in one place.'}</h1>
-              <p className="welcome-subtitle">{projectKey ? `Your Atlassian identity, Jira work, and Confluence references for ${projectKey}.` : 'Open SignalPath from a Jira project to load records with your Atlassian account.'}</p>
+              <p className="welcome-subtitle">{isDemo ? 'Explore sample Jira work and Confluence references. All records are fictional and clearly marked.' : projectKey ? `Your Atlassian identity, Jira work, and Confluence references for ${projectKey}.` : 'Open SignalPath from a Jira project to load records with your Atlassian account.'}</p>
             </div>
             <div className="welcome-actions">
-              <button className="secondary-button" type="button" onClick={syncAtlassian} disabled={isValidating}><Link2 size={16} />{isValidating ? 'Refreshing…' : 'Refresh data'}</button>
-              <button className="primary-button" type="button" onClick={openBrief} disabled={!isLive || visibleSignals.length === 0}><Sparkles size={16} />Create project brief<ArrowRight size={16} /></button>
+              <button className="secondary-button" type="button" onClick={syncAtlassian} disabled={isValidating}><Link2 size={16} />{isValidating ? 'Refreshing…' : isDemo ? 'Load live project' : 'Refresh data'}</button>
+              <button className="primary-button" type="button" onClick={openBrief} disabled={!hasContext || visibleSignals.length === 0}><Sparkles size={16} />Create project brief<ArrowRight size={16} /></button>
             </div>
           </section>
           {syncMessage && <p className={`forge-sync-message ${errorMessage ? 'unavailable' : 'connected'}`} role="status">{syncMessage}</p>}
 
-          {forgeContext ? (
+          {isDemo ? (
+            <section className="signal-banner banner-demo" aria-label="Demo data notice">
+              <div className="banner-icon"><Sparkles size={20} aria-hidden="true" /></div>
+              <div className="banner-copy">
+                <div className="banner-kicker">DEMO PROJECT · SAMPLE DATA</div>
+                <strong>Explore the workspace without connecting Jira.</strong>
+                <p>These fictional Jira issues and Confluence pages demonstrate Project Pulse, search, filters, record details, and project briefs. No live Atlassian data is shown.</p>
+              </div>
+              {initialMode === 'demo' ? <a className="banner-link" href="/">Open live workspace <ArrowRight size={16} /></a> : <button className="banner-link" type="button" onClick={exitDemoMode}>Exit demo <ArrowRight size={16} /></button>}
+            </section>
+          ) : forgeContext ? (
             <section className="signal-banner banner-live" aria-label="Atlassian connection status">
               <div className="banner-icon"><Check size={20} /></div>
               <div className="banner-copy">
@@ -225,35 +262,35 @@ export function SignalPathWorkspace() {
               <div className="banner-icon">{error ? <CircleHelp size={20} /> : <Activity size={20} />}</div>
               <div className="banner-copy">
                 <div className="banner-kicker">{error ? 'ATLASSIAN CONNECTION REQUIRED' : 'CONNECTING TO ATLASSIAN'}</div>
-                <strong>{error ? 'No sample records are shown.' : 'Loading your project workspace…'}</strong>
+                <strong>{error ? 'Live project data is not connected.' : 'Loading your project workspace…'}</strong>
                 <p>{error ? errorText(error) : 'SignalPath uses the account already signed into Jira. Open this page from a Jira project to access live records.'}</p>
               </div>
-              {error && <button className="banner-link" type="button" onClick={syncAtlassian}>Try again <ArrowRight size={16} /></button>}
+              {error && <div className="banner-actions"><button className="banner-link" type="button" onClick={syncAtlassian}>Try again <ArrowRight size={16} /></button><button className="banner-link" type="button" onClick={enterDemoMode}>Explore demo <ArrowRight size={16} /></button></div>}
             </section>
           )}
 
-          {forgeContext?.sourceErrors?.profile && <p className="forge-sync-message unavailable" role="status">Project records are live, but your profile name is unavailable. Approve the Jira <code>read:jira-user</code> scope to show the signed-in account.</p>}
+          {!isDemo && forgeContext?.sourceErrors?.profile && <p className="forge-sync-message unavailable" role="status">Project records are live, but your profile name is unavailable. Approve the Jira <code>read:jira-user</code> scope to show the signed-in account.</p>}
 
-          {forgeContext && (
+          {workspaceContext && (
             <>
-              <section className="metrics-grid" aria-label="Live project summary">
-                <article className="metric-card"><div className="metric-top"><span>Jira issues</span><Target size={17} /></div><div className="metric-value">{jiraCount}</div><div className="metric-foot">Most recently updated · up to 50</div></article>
-                <article className="metric-card"><div className="metric-top"><span>In progress</span><Activity size={17} /></div><div className="metric-value">{inProgressCount}</div><div className="metric-foot">From Jira status categories</div></article>
-                <article className="metric-card"><div className="metric-top"><span>Assigned to you</span><Target size={17} /></div><div className="metric-value">{assignedCount}</div><div className="metric-foot">Matched to your Atlassian account</div></article>
-                <article className="metric-card"><div className="metric-top"><span>Confluence pages</span><BookOpen size={17} /></div><div className="metric-value">{confluenceCount}</div><div className="metric-foot">Project search · up to 12 pages</div></article>
+              <section className="metrics-grid" aria-label={isDemo ? 'Sample project summary' : 'Live project summary'}>
+                <article className="metric-card"><div className="metric-top"><span>Jira issues</span><Target size={17} /></div><div className="metric-value">{jiraCount}</div><div className="metric-foot">{isDemo ? 'Fictional sample issues' : 'Most recently updated · up to 50'}</div></article>
+                <article className="metric-card"><div className="metric-top"><span>In progress</span><Activity size={17} /></div><div className="metric-value">{inProgressCount}</div><div className="metric-foot">{isDemo ? 'Sample Jira statuses' : 'From Jira status categories'}</div></article>
+                <article className="metric-card"><div className="metric-top"><span>{isDemo ? 'Assigned to demo teammate' : 'Assigned to you'}</span><Target size={17} /></div><div className="metric-value">{assignedCount}</div><div className="metric-foot">{isDemo ? 'Matched to sample identity' : 'Matched to your Atlassian account'}</div></article>
+                <article className="metric-card"><div className="metric-top"><span>Confluence pages</span><BookOpen size={17} /></div><div className="metric-value">{confluenceCount}</div><div className="metric-foot">{isDemo ? 'Fictional sample pages' : 'Project search · up to 12 pages'}</div></article>
               </section>
 
-              {activeView === 'Overview' && <ProjectPulse signals={currentSignals} onSelect={(signal) => {
+              {activeView === 'Overview' && <ProjectPulse signals={currentSignals} isDemo={isDemo} onSelect={(signal) => {
                 setActiveView('Overview')
                 setStatusFilter('All work')
                 setSelectedId(signal.id)
               }} />}
 
-              <section className="workspace-grid" aria-label="Live project records">
+              <section className="workspace-grid" aria-label={isDemo ? 'Sample project records' : 'Live project records'}>
                 <div className="explorer-column">
                   {activeView !== 'Documents' && <div className="view-toolbar">
                     <div className="view-tabs" role="group" aria-label="Filter Jira work items">
-                      {(['All work', 'Open work', 'Resolved', 'Assigned to me'] as StatusFilter[]).map((filter) => <button key={filter} type="button" className={statusFilter === filter ? 'active' : ''} aria-pressed={statusFilter === filter} onClick={() => setStatusFilter(filter)}>{filter}</button>)}
+                      {(['All work', 'Open work', 'Resolved', 'Assigned to me'] as StatusFilter[]).map((filter) => <button key={filter} type="button" className={statusFilter === filter ? 'active' : ''} aria-pressed={statusFilter === filter} onClick={() => setStatusFilter(filter)}>{isDemo && filter === 'Assigned to me' ? 'Assigned to sample teammate' : filter}</button>)}
                     </div>
                   </div>}
                   <ContextExplorer
@@ -265,29 +302,30 @@ export function SignalPathWorkspace() {
                     onQueryChange={setQuery}
                     onSelect={(signal) => setSelectedId(signal.id)}
                     onExport={exportContext}
-                    currentAccountId={forgeContext.user?.accountId}
+                    currentAccountId={workspaceContext.user?.accountId}
+                    isDemo={isDemo}
                   />
                   {exportMessage && <p className="export-status" role="status">{exportMessage}</p>}
-                  <div className="explorer-footer"><span><span className="freshness-dot" />{isValidating ? 'Refreshing live data…' : `Synced ${formatRelativeDate(forgeContext.updatedAt)}`}</span><span>{visibleSignals.length} shown</span></div>
+                  <div className="explorer-footer"><span><span className={`freshness-dot ${isDemo ? 'is-sample' : ''}`} />{isDemo ? `Sample snapshot · ${formatRelativeDate(workspaceContext.updatedAt)}` : isValidating ? 'Refreshing live data…' : `Synced ${formatRelativeDate(workspaceContext.updatedAt)}`}</span><span>{visibleSignals.length} shown</span></div>
                 </div>
-                <SignalDetail signal={selectedSignal} isLive={isLive} />
+                <SignalDetail signal={selectedSignal} isLive={isLive} isDemo={isDemo} />
               </section>
 
-              <section className="source-summary" aria-label="Live data source status">
-                <div className="source-summary-heading"><div><span className="eyebrow-line" /><h2>Connected Atlassian data</h2></div><span>AS YOUR ACCOUNT</span></div>
+              <section className="source-summary" aria-label={isDemo ? 'Sample data source coverage' : 'Live data source status'}>
+                <div className="source-summary-heading"><div><span className="eyebrow-line" /><h2>{isDemo ? 'Sample source coverage' : 'Connected Atlassian data'}</h2></div><span>{isDemo ? 'EXAMPLE DATA' : 'AS YOUR ACCOUNT'}</span></div>
                 <div className="source-summary-grid">
-                  <article className="coverage-item"><div className="coverage-title"><span className="source-icon jira">J</span><strong>Jira</strong><span>{forgeContext.sources.jira ? `${jiraCount} issues` : 'Unavailable'}</span></div><div className="coverage-track"><i style={{ width: `${forgeContext.sources.jira ? 100 : 0}%` }} /></div><p>{forgeContext.sources.jira ? 'Live issues are filtered by your Jira access.' : forgeContext.sourceErrors?.jira ?? 'Jira data is not available for this project.'}</p></article>
-                  <article className="coverage-item"><div className="coverage-title"><span className="source-icon confluence">C</span><strong>Confluence</strong><span>{forgeContext.sources.confluence ? `${confluenceCount} pages` : 'Unavailable'}</span></div><div className="coverage-track"><i style={{ width: `${forgeContext.sources.confluence ? 100 : 0}%` }} /></div><p>{forgeContext.sources.confluence ? 'Live pages matching the project key, filtered by your access.' : forgeContext.sourceErrors?.confluence ?? 'Confluence data is not available for this project.'}</p></article>
+                  <article className="coverage-item"><div className="coverage-title"><span className="source-icon jira">J</span><strong>Jira</strong><span>{workspaceContext.sources.jira ? `${jiraCount} ${isDemo ? 'sample issues' : 'issues'}` : 'Unavailable'}</span></div><div className="coverage-track"><i style={{ width: `${workspaceContext.sources.jira ? 100 : 0}%` }} /></div><p>{isDemo ? 'Fictional issue examples show how live Jira work will be organized.' : workspaceContext.sources.jira ? 'Live issues are filtered by your Jira access.' : workspaceContext.sourceErrors?.jira ?? 'Jira data is not available for this project.'}</p></article>
+                  <article className="coverage-item"><div className="coverage-title"><span className="source-icon confluence">C</span><strong>Confluence</strong><span>{workspaceContext.sources.confluence ? `${confluenceCount} ${isDemo ? 'sample pages' : 'pages'}` : 'Unavailable'}</span></div><div className="coverage-track"><i style={{ width: `${workspaceContext.sources.confluence ? 100 : 0}%` }} /></div><p>{isDemo ? 'Fictional page examples demonstrate the linked-document view.' : workspaceContext.sources.confluence ? 'Live pages matching the project key, filtered by your access.' : workspaceContext.sourceErrors?.confluence ?? 'Confluence data is not available for this project.'}</p></article>
                 </div>
               </section>
             </>
           )}
 
-          <footer className="page-footer"><span>SignalPath <span className="footer-separator">/</span> Your project, with its context</span><span>{isLive ? `Read-only · ${projectKey}` : 'Waiting for Jira project context'} <span className={`footer-live ${isLive ? '' : 'is-pending'}`} /></span></footer>
+          <footer className="page-footer"><span>SignalPath <span className="footer-separator">/</span> Your project, with its context</span><span>{isDemo ? 'Demo data · not connected to Jira' : isLive ? `Read-only · ${projectKey}` : 'Waiting for Jira project context'} <span className={`footer-live ${isDemo ? 'is-demo' : isLive ? '' : 'is-pending'}`} /></span></footer>
         </div>
       </section>
 
-      <TeamBriefDialog open={briefOpen} signals={visibleSignals} projectKey={projectKey} isLive={isLive} copyState={copyState} onClose={() => setBriefOpen(false)} onCopy={copyBrief} onDownload={downloadBrief} />
+      <TeamBriefDialog open={briefOpen} signals={visibleSignals} projectKey={projectKey} isLive={isLive} isDemo={isDemo} copyState={copyState} onClose={() => setBriefOpen(false)} onCopy={copyBrief} onDownload={downloadBrief} />
     </main>
   )
 }
