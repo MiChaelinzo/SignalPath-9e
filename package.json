@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "build:forge": "tsc --noEmit && next build",
+    "build:forge": "tsc --noEmit -p tsconfig.next.json && next build",
     "deploy:forge": "pnpm run build:forge && forge deploy",
     "install:forge": "forge install",
     "start": "next start"
