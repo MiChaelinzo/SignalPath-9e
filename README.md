@@ -56,7 +56,7 @@ Review requested scopes and approve them through Forge when installing or upgrad
 
 - `app/` — Next.js routes, including the live workspace and demo route.
 - `components/` — workspace UI, risk analysis, issue details, and supporting components.
-- `forge/index.ts` — Forge resolver for Atlassian reads and approved Jira actions.
+- `src/index.ts` — Forge resolver for Atlassian reads and approved Jira actions.
 - `manifest.yml` — Forge app modules, runtime, resources, and scopes.
 - `next.config.mjs` — static export configuration for Forge Custom UI.
 

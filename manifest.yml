@@ -20,7 +20,7 @@ modules:
   action:
     - key: get-signalpath-issue-evidence
       name: Get Jira issue evidence
-      function: signalpath-rovo-evidence
+      function: rovo-evidence
       actionVerb: GET
       description: Read the current fields and directly linked issue context for a Jira issue the current user can access. Use this before triaging a specific issue. This action never edits Jira.
       inputs:
@@ -28,6 +28,7 @@ modules:
           title: Jira issue key
           type: string
           required: true
+          description: The Jira issue key to retrieve evidence for, for example PROJ-123.
   jira:projectPage:
     - key: signalpath-project-page
       resource: signalpath-ui
@@ -36,9 +37,9 @@ modules:
       title: SignalPath
   function:
     - key: signalpath-resolver
-      handler: forge/index.handler
-    - key: signalpath-rovo-evidence
-      handler: forge/index.getRovoIssueEvidence
+      handler: index.handler
+    - key: rovo-evidence
+      handler: index.getRovoIssueEvidence
 
 resources:
   - key: signalpath-ui
