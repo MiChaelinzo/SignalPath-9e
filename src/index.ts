@@ -46,11 +46,48 @@ function errorMessage(error: unknown) {
 
 const resolver = new Resolver()
 
-resolver.define('getTeamContext', async ({ context }) => {
-  const projectKey = (context as ForgeContext).extension?.project?.key
+const PROJECT_KEY_PATTERN = /^[A-Z][A-Z0-9_]{0,9}$/
 
-  if (!projectKey || !/^[A-Z][A-Z0-9_]{0,9}$/.test(projectKey)) {
-    throw new Error('Open SignalPath from a Jira project page to load live project context.')
+function validProjectKey(value: unknown) {
+  return typeof value === 'string' && PROJECT_KEY_PATTERN.test(value) ? value : undefined
+}
+
+type JiraProjectSearchResponse = {
+  values?: Array<{ key?: string; name?: string; projectTypeKey?: string }>
+}
+
+async function listAccessibleProjects() {
+  const response = await api.asUser().requestJira(
+    route`/rest/api/3/project/search?maxResults=50&orderBy=name`,
+    { headers: { Accept: 'application/json' } },
+  )
+  if (!response.ok) throw new Error(`Jira returned HTTP ${response.status} when listing projects.`)
+  const data = (await response.json()) as JiraProjectSearchResponse
+  return (data.values ?? [])
+    .filter((project) => validProjectKey(project.key) && project.name)
+    .map((project) => ({
+      key: project.key as string,
+      name: project.name as string,
+      projectTypeKey: project.projectTypeKey,
+    }))
+}
+
+resolver.define('getTeamContext', async ({ payload, context }) => {
+  const contextProjectKey = validProjectKey((context as ForgeContext).extension?.project?.key)
+  const requestedProjectKey = validProjectKey((payload as { projectKey?: unknown } | undefined)?.projectKey)
+  const projectKey = contextProjectKey ?? requestedProjectKey
+
+  if (!projectKey) {
+    // Global Apps entry: no project in context yet, so offer the projects
+    // the signed-in user can access and let them choose one.
+    const availableProjects = await listAccessibleProjects()
+    return {
+      projectKey: null,
+      availableProjects,
+      signals: [],
+      sources: { jira: true, confluence: false },
+      updatedAt: new Date().toISOString(),
+    }
   }
 
   const rawSiteUrl = (context as ForgeContext).siteUrl
@@ -171,14 +208,15 @@ type JiraTransition = { id: string; name: string; to?: { name?: string } }
 type JiraTransitionsResponse = { transitions?: JiraTransition[] }
 type JiraIssueOwnershipResponse = { key?: string; fields?: { project?: { key?: string } } }
 type JiraActionRequest =
-  | { issueKey: string; type: 'comment'; comment: string }
-  | { issueKey: string; type: 'transition'; transitionId: string; expectedStatus: string }
-  | { issueKey: string; type: 'assignToMe' }
+  | { issueKey: string; projectKey?: string; type: 'comment'; comment: string }
+  | { issueKey: string; projectKey?: string; type: 'transition'; transitionId: string; expectedStatus: string }
+  | { issueKey: string; projectKey?: string; type: 'assignToMe' }
 
-function getProjectKey(context: unknown) {
-  const projectKey = (context as ForgeContext).extension?.project?.key
-  if (!projectKey || !/^[A-Z][A-Z0-9_]{0,9}$/.test(projectKey)) {
-    throw new Error('Open SignalPath from a Jira project page before preparing an action.')
+function getProjectKey(context: unknown, payload?: unknown) {
+  const projectKey = validProjectKey((context as ForgeContext).extension?.project?.key)
+    ?? validProjectKey((payload as { projectKey?: unknown } | undefined)?.projectKey)
+  if (!projectKey) {
+    throw new Error('Choose a Jira project in SignalPath before preparing an action.')
   }
   return projectKey
 }
@@ -221,14 +259,14 @@ async function getCurrentTransitions(issueKey: string) {
 }
 
 resolver.define('getIssueTransitions', async ({ payload, context }) => {
-  const projectKey = getProjectKey(context)
+  const projectKey = getProjectKey(context, payload)
   const issueKey = getIssueKey((payload as { issueKey?: unknown })?.issueKey, projectKey)
   await getIssueInProject(issueKey, projectKey)
   return { transitions: await getCurrentTransitions(issueKey) }
 })
 
 resolver.define('approveJiraAction', async ({ payload, context }) => {
-  const projectKey = getProjectKey(context)
+  const projectKey = getProjectKey(context, payload)
   const action = payload as JiraActionRequest
   const issueKey = getIssueKey(action?.issueKey, projectKey)
   await getIssueInProject(issueKey, projectKey)

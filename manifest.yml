@@ -29,6 +29,12 @@ modules:
           type: string
           required: true
           description: The Jira issue key to retrieve evidence for, for example PROJ-123.
+  jira:globalPage:
+    - key: signalpath-global-page
+      resource: signalpath-ui
+      resolver:
+        function: signalpath-resolver
+      title: SignalPath
   jira:projectPage:
     - key: signalpath-project-page
       resource: signalpath-ui

@@ -43,7 +43,7 @@ This runs the type check and production build before `forge deploy`. Follow the 
 
 ## Forge configuration
 
-The Forge app declares a Jira project page and the **SignalPath Triage** Rovo agent in `manifest.yml`. The app requests these scopes:
+The Forge app declares a Jira global page (available from the Apps menu, where users choose a project), a Jira project page, and the **SignalPath Triage** Rovo agent in `manifest.yml`. The app requests these scopes:
 
 - `read:jira-work` — read project issues, workflow state, and issue details.
 - `write:jira-work` — perform user-approved comments, transitions, and assignment actions.
