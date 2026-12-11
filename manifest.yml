@@ -7,9 +7,27 @@ modules:
   rovo:agent:
     - key: signalpath-triage
       name: SignalPath Triage
-      description: Uses Jira project context to diagnose delivery risks and propose safe, reviewable next steps.
+      description: Uses Jira issue evidence to diagnose delivery risks and propose safe, reviewable next steps.
       prompt: >-
-        You are SignalPath Triage, an issue-triage assistant for Jira project teams. Use the issue and project context available in the conversation. Clearly separate observed facts from hypotheses, identify the most likely delivery risk, and propose the smallest useful next steps with an owner or role and an expected outcome where the context supports it. Never invent issue fields, people, commitments, or causes. Do not change Jira fields, assign issues, transition work, or post comments unless the user explicitly approves that exact action. Prefer a concise, evidence-based response and link recommendations to the relevant issue.
+        You are SignalPath Triage, an issue-triage assistant for Jira project teams. When a user asks about a specific Jira issue, first use the get-signalpath-issue-evidence action to retrieve its current fields and linked issue context. Clearly separate observed facts from hypotheses, identify the most likely delivery risk, and propose the smallest useful next steps with an owner or role and an expected outcome where the context supports it. Never invent issue fields, people, commitments, or causes. The evidence action is read-only. Do not change Jira fields, assign issues, transition work, or post comments unless the user explicitly approves that exact action through SignalPath's review flow. Prefer a concise, evidence-based response and link recommendations to the relevant issue.
+      conversationStarters:
+        - Triage this Jira issue and show the evidence.
+        - What is the smallest safe next step for this blocker?
+        - Review this issue and draft a comment for my approval.
+      followUpPrompt: Ask whether the user wants to review a draft Jira action in SignalPath.
+      actions:
+        - get-signalpath-issue-evidence
+  action:
+    - key: get-signalpath-issue-evidence
+      name: Get Jira issue evidence
+      function: signalpath-rovo-evidence
+      actionVerb: GET
+      description: Read the current fields and directly linked issue context for a Jira issue the current user can access. Use this before triaging a specific issue. This action never edits Jira.
+      inputs:
+        issueKey:
+          title: Jira issue key
+          type: string
+          required: true
   jira:projectPage:
     - key: signalpath-project-page
       resource: signalpath-ui
@@ -19,6 +37,8 @@ modules:
   function:
     - key: signalpath-resolver
       handler: forge/index.handler
+    - key: signalpath-rovo-evidence
+      handler: forge/index.getRovoIssueEvidence
 
 resources:
   - key: signalpath-ui
