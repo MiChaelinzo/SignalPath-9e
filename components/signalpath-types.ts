@@ -20,8 +20,15 @@ export type Signal = {
   updatedAt?: string
 }
 
+export type JiraProjectOption = {
+  key: string
+  name: string
+  projectTypeKey?: string
+}
+
 export type ForgeTeamContext = {
-  projectKey: string
+  projectKey: string | null
+  availableProjects?: JiraProjectOption[]
   signals: Signal[]
   user?: { accountId: string; displayName: string }
   sources: { jira: boolean; confluence: boolean }

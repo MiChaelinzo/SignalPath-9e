@@ -138,7 +138,7 @@ export function ResolutionAssistant({ signal, isLive, isDemo, onActionComplete }
     setActionError('')
     try {
       const { invoke } = await import('@forge/bridge')
-      const response = await invoke<BridgeResponse<TransitionResponse>>('getIssueTransitions', { issueKey: signal.id })
+      const response = await invoke<BridgeResponse<TransitionResponse>>('getIssueTransitions', { issueKey: signal.id, projectKey: signal.id.split('-')[0] })
       const data = unwrap(response as unknown as BridgeResponse<TransitionResponse>)
       setTransitions(data.transitions ?? [])
       setSelectedTransitionId(data.transitions?.[0]?.id ?? '')
@@ -166,16 +166,18 @@ export function ResolutionAssistant({ signal, isLive, isDemo, onActionComplete }
     setActionError('')
     try {
       const { invoke } = await import('@forge/bridge')
+      const projectKey = signal.id.split('-')[0]
       const payload = actionType === 'comment'
-        ? { issueKey: signal.id, type: 'comment' as const, comment }
+        ? { issueKey: signal.id, projectKey, type: 'comment' as const, comment }
         : actionType === 'transition'
           ? {
               issueKey: signal.id,
+              projectKey,
               type: 'transition' as const,
               transitionId: selectedTransitionId,
               expectedStatus: transitions.find((transition) => transition.id === selectedTransitionId)?.to.name ?? '',
             }
-          : { issueKey: signal.id, type: 'assignToMe' as const }
+          : { issueKey: signal.id, projectKey, type: 'assignToMe' as const }
       const response = await invoke<BridgeResponse<JiraActionResponse>>('approveJiraAction', payload)
       setMessage(unwrap(response as unknown as BridgeResponse<JiraActionResponse>).message)
       setComment('')
