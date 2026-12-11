@@ -23,6 +23,7 @@ const viewTitles: Record<WorkspaceView, string> = {
   'Risk radar': 'Jira risk signals',
   'Work items': 'Jira issues',
   Documents: 'Confluence pages',
+  Automations: 'Scheduled Jira automation',
 }
 
 export function ContextExplorer({ signals, selectedId, query, activeView, searchRef, onQueryChange, onSelect, onExport, currentAccountId, isDemo }: Props) {

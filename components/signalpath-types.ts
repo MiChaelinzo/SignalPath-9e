@@ -29,7 +29,7 @@ export type ForgeTeamContext = {
   updatedAt: string
 }
 
-export type WorkspaceView = 'Overview' | 'Risk radar' | 'Work items' | 'Documents'
+export type WorkspaceView = 'Overview' | 'Risk radar' | 'Work items' | 'Documents' | 'Automations'
 
 export type StatusFilter = 'All work' | 'Open work' | 'Resolved' | 'Assigned to me'
 
@@ -38,6 +38,7 @@ export const navigationItems: { label: WorkspaceView; description: string }[] = 
   { label: 'Risk radar', description: 'Delivery risks and next actions' },
   { label: 'Work items', description: 'Jira issues' },
   { label: 'Documents', description: 'Confluence pages' },
+  { label: 'Automations', description: 'Scheduled Jira follow-up' },
 ]
 
 export function getSignalSource(signal: Signal): SignalSource {

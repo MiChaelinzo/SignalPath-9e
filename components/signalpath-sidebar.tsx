@@ -1,6 +1,6 @@
 'use client'
 
-import { Activity, FileText, LayoutDashboard, Link2, Radar } from 'lucide-react'
+import { Activity, CalendarClock, FileText, LayoutDashboard, Link2, Radar } from 'lucide-react'
 import { initialsForName, navigationItems, type ForgeTeamContext, type WorkspaceView } from './signalpath-types'
 import { getRiskSignals } from './risk-analysis'
 
@@ -17,6 +17,7 @@ const navIcons = {
   'Risk radar': Radar,
   'Work items': Activity,
   Documents: FileText,
+  Automations: CalendarClock,
 }
 
 export function SignalPathSidebar({ activeView, context, isConnected, isDemo, onNavigate }: Props) {
