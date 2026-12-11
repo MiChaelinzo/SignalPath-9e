@@ -248,6 +248,25 @@ h1 { max-width: 790px; margin: 9px 0 5px; color: var(--foreground); font-size: c
 .resolution-icon { display: grid; flex: 0 0 31px; width: 31px; height: 31px; place-items: center; border-radius: 8px; color: var(--primary); background: var(--muted); }
 .resolution-heading h3 { margin: 0; color: var(--foreground); font-size: 14px; font-weight: 680; }
 .resolution-heading p { margin: 1px 0 0; color: var(--muted-foreground); }
+.resolution-playbook { display: flex; flex-direction: column; gap: 10px; padding: 11px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); }
+.playbook-topline > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.playbook-label { color: var(--primary); font-size: 11px; font-weight: 760; letter-spacing: .075em; }
+.playbook-count { color: var(--muted-foreground); font-size: 12px; }
+.playbook-progress { height: 4px; overflow: hidden; margin-top: 7px; border-radius: 4px; background: var(--muted); }
+.playbook-progress span { display: block; height: 100%; border-radius: inherit; background: var(--primary); transition: width 180ms ease; }
+.playbook-evidence { display: flex; flex-direction: column; gap: 2px; }
+.playbook-evidence strong { color: var(--foreground); font-size: 12px; }
+.playbook-evidence span { color: var(--muted-foreground); font-size: 13px; line-height: 1.45; }
+.playbook-recommendation { margin: 0; padding: 8px 9px; border-radius: 7px; color: var(--foreground); background: var(--muted); font-size: 13px; line-height: 1.5; }
+.playbook-recommendation strong { color: var(--primary); }
+.playbook-steps { display: flex; flex-direction: column; gap: 8px; }
+.playbook-step { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.playbook-step input { flex: 0 0 auto; width: 15px; height: 15px; margin: 3px 0 0; accent-color: var(--primary); cursor: pointer; }
+.playbook-step-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.playbook-step-copy strong { display: flex; gap: 6px; color: var(--foreground); font-size: 13px; font-weight: 630; line-height: 1.45; }
+.playbook-step-index { color: var(--muted-foreground); font-family: 'Geist Mono', monospace; font-size: 11px; }
+.playbook-step-copy small { color: var(--muted-foreground); font-size: 12px; line-height: 1.45; }
+.playbook-step.is-complete .playbook-step-copy strong { color: var(--muted-foreground); text-decoration: line-through; text-decoration-thickness: 1px; }
 .resolution-actions { display: flex; flex-direction: column; gap: 7px; }
 .resolution-button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 37px; padding: 0 9px; border: 1px solid var(--border); border-radius: 8px; color: var(--foreground); background: var(--surface); font-weight: 620; cursor: pointer; }
 .resolution-button:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
@@ -305,6 +324,15 @@ h1 { max-width: 790px; margin: 9px 0 5px; color: var(--foreground); font-size: c
 .modal-eyebrow { margin: 16px 0 4px; color: var(--primary); font-weight: 700; letter-spacing: .7px; }
 .brief-modal h2 { margin: 0; color: var(--foreground); font-size: 27px; font-weight: 680; letter-spacing: -.8px; }
 .modal-intro { margin: 6px 0 15px; color: var(--muted-foreground); }
+.brief-readout { display: grid; gap: 7px; margin: 0 0 16px; padding: 14px 15px; border: 1px solid var(--border); border-radius: 11px; background: var(--background); }
+.brief-readout-label { color: var(--primary); font-size: 12px; font-weight: 750; letter-spacing: .7px; }
+.brief-readout strong { color: var(--foreground); font-size: 15px; }
+.brief-readout p { margin: 0; color: var(--muted-foreground); line-height: 1.55; }
+.brief-action-list { display: flex; flex-direction: column; gap: 9px; margin: 0 0 17px; padding: 0; list-style: none; }
+.brief-action-item { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 10px; padding: 11px 12px; border: 1px solid var(--border); border-radius: 9px; }
+.brief-action-item > span { display: grid; min-width: 27px; height: 25px; place-items: center; border-radius: 6px; color: var(--primary); background: var(--muted); font-family: 'Geist Mono', monospace; font-size: 12px; font-weight: 700; }
+.brief-action-item strong { color: var(--foreground); font-weight: 650; }
+.brief-action-item p { margin: 3px 0 0; color: var(--muted-foreground); line-height: 1.5; }
 .brief-list { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 0; list-style: none; }
 .brief-item { display: flex; gap: 11px; padding: 13px 0; border-top: 1px solid var(--border); }
 .brief-marker { width: 10px; height: 10px; flex: 0 0 10px; margin-top: 6px; border-radius: 50%; background: var(--primary); }
