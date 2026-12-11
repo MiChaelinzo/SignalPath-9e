@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Bot, Check, ClipboardList, MessageSquare, ShieldCheck, Sparkles, UserRound, Workflow } from 'lucide-react'
+import { getRecommendedAction, getSignalRisk, riskReasonLabels } from './risk-analysis'
 import type { Signal } from './signalpath-types'
 
 type Props = {
@@ -55,8 +56,32 @@ function errorText(error: unknown) {
   return error instanceof Error ? error.message : 'The approved action could not be completed.'
 }
 
+function buildPlaybook(signal: Signal) {
+  const risk = getSignalRisk(signal)
+  const steps = [{
+    id: 'verify-record',
+    title: 'Verify the issue fields and current owner',
+    detail: `Confirm ${signal.id} is still open and the displayed status, priority, and owner match Jira.`,
+  }]
+
+  for (const reason of risk?.reasons ?? []) {
+    if (reason === 'blocked') steps.push({ id: reason, title: 'Name the blocker and unblock owner', detail: 'Confirm the dependency, who can clear it, and the smallest next unblock step.' })
+    if (reason === 'overdue') steps.push({ id: reason, title: 'Agree a realistic recovery date', detail: 'Reconfirm remaining scope with the owner and update the target date only after agreement.' })
+    if (reason === 'dueSoon') steps.push({ id: reason, title: 'Check the near-term milestone', detail: 'Validate what can be completed by the due date and surface any trade-off early.' })
+    if (reason === 'unassigned') steps.push({ id: reason, title: 'Choose an accountable owner', detail: 'Agree who will own the next step before assigning the issue in Jira.' })
+    if (reason === 'stale') steps.push({ id: reason, title: 'Request a current status', detail: 'Ask what changed, the next milestone, and whether a decision or dependency is blocking progress.' })
+    if (reason === 'highPriority') steps.push({ id: reason, title: 'Confirm scope and next milestone', detail: 'Check that the team agrees on the immediate deliverable and what can safely wait.' })
+  }
+
+  if (!risk) steps.push({ id: 'confirm-next-step', title: 'Agree the smallest useful next step', detail: 'Confirm the outcome and next checkpoint with the issue owner before changing Jira.' })
+  steps.push({ id: 'approve-update', title: 'Review any Jira update before applying it', detail: 'Use the action review below to inspect the exact comment, status change, or assignment and approve it explicitly.' })
+
+  return { risk, steps }
+}
+
 export function ResolutionAssistant({ signal, isLive, isDemo, onActionComplete }: Props) {
   const [message, setMessage] = useState('')
+  const [completedSteps, setCompletedSteps] = useState<Record<string, string[]>>({})
   const [busy, setBusy] = useState(false)
   const [reviewOpen, setReviewOpen] = useState(false)
   const [actionType, setActionType] = useState<'comment' | 'transition' | 'assignToMe'>('comment')
@@ -165,6 +190,28 @@ export function ResolutionAssistant({ signal, isLive, isDemo, onActionComplete }
   const validComment = comment.trim().length > 0 && comment.trim().length <= 10000
   const selectedTransition = transitions.find((transition) => transition.id === selectedTransitionId)
   const canApprove = actionType === 'comment' ? validComment : actionType === 'transition' ? Boolean(selectedTransition) : isLive && !isDemo
+  const playbook = buildPlaybook(signal)
+  const completedForIssue = completedSteps[signal.id] ?? []
+  const togglePlaybookStep = (stepId: string) => {
+    setCompletedSteps((current) => {
+      const currentSteps = current[signal.id] ?? []
+      const nextSteps = currentSteps.includes(stepId)
+        ? currentSteps.filter((item) => item !== stepId)
+        : [...currentSteps, stepId]
+      return { ...current, [signal.id]: nextSteps }
+    })
+  }
+  const copyPlaybook = async () => {
+    const recommendation = playbook.risk ? getRecommendedAction(playbook.risk) : 'Confirm the next step with the issue owner.'
+    const checklist = playbook.steps.map((step) => `${completedForIssue.includes(step.id) ? '[x]' : '[ ]'} ${step.title}: ${step.detail}`)
+    const brief = [`SignalPath resolution brief — ${signal.id}: ${signal.title}`, `Observed fields: status ${signal.status}; priority ${signal.priority ?? 'not set'}; owner ${signal.assigneeDisplayName ?? 'not shown'}.`, `Suggested next move: ${recommendation}`, ...checklist, 'Safety: recommendations are decision support, not proof of root cause. Verify them in Jira; no changes are made by copying this brief.'].join('\n')
+    try {
+      await navigator.clipboard.writeText(brief)
+      setMessage('Resolution brief copied with the current checklist and source fields.')
+    } catch {
+      setMessage('Clipboard access is unavailable in this browser.')
+    }
+  }
 
   return (
     <section className="resolution-assistant" aria-labelledby="resolution-heading">
@@ -175,7 +222,28 @@ export function ResolutionAssistant({ signal, isLive, isDemo, onActionComplete }
           <p>Turn this signal into a reviewed next step.</p>
         </div>
       </div>
+      <section className="resolution-playbook" aria-label={`Resolution playbook for ${signal.id}`}>
+        <div className="playbook-topline">
+          <div><span className="playbook-label">FIELD-BASED PLAYBOOK</span><span className="playbook-count">{completedForIssue.length}/{playbook.steps.length} complete</span></div>
+          <div className="playbook-progress" role="progressbar" aria-label="Playbook completion" aria-valuemin={0} aria-valuemax={playbook.steps.length} aria-valuenow={completedForIssue.length}><span style={{ width: `${(completedForIssue.length / playbook.steps.length) * 100}%` }} /></div>
+        </div>
+        <div className="playbook-evidence"><strong>Signal evidence</strong><span>{playbook.risk?.reasons.map((reason) => riskReasonLabels[reason]).join(' · ') ?? 'No standard risk trigger detected'}</span></div>
+        <p className="playbook-recommendation"><strong>Suggested focus:</strong> {playbook.risk ? getRecommendedAction(playbook.risk) : 'Confirm the next step with the issue owner.'}</p>
+        <div className="playbook-steps">
+          {playbook.steps.map((step, index) => {
+            const checked = completedForIssue.includes(step.id)
+            const checkboxId = `playbook-${signal.id}-${step.id}`
+            return <label className={`playbook-step ${checked ? 'is-complete' : ''}`} htmlFor={checkboxId} key={step.id}>
+              <input id={checkboxId} type="checkbox" checked={checked} onChange={() => togglePlaybookStep(step.id)} />
+              <span className="playbook-step-copy"><strong><span className="playbook-step-index">{String(index + 1).padStart(2, '0')}</span>{step.title}</strong><small>{step.detail}</small></span>
+            </label>
+          })}
+        </div>
+      </section>
       <div className="resolution-actions">
+        <button className="resolution-button" type="button" onClick={copyPlaybook}>
+          <ClipboardList size={15} aria-hidden="true" />Copy resolution brief
+        </button>
         <button className="resolution-button resolution-primary" type="button" onClick={askRovo} disabled={busy}>
           <Bot size={15} aria-hidden="true" />{isDemo ? 'Preview Rovo triage' : busy ? 'Working…' : 'Ask Rovo to triage'}
         </button>

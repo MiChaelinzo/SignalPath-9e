@@ -248,6 +248,25 @@ h1 { max-width: 790px; margin: 9px 0 5px; color: var(--foreground); font-size: c
 .resolution-icon { display: grid; flex: 0 0 31px; width: 31px; height: 31px; place-items: center; border-radius: 8px; color: var(--primary); background: var(--muted); }
 .resolution-heading h3 { margin: 0; color: var(--foreground); font-size: 14px; font-weight: 680; }
 .resolution-heading p { margin: 1px 0 0; color: var(--muted-foreground); }
+.resolution-playbook { display: flex; flex-direction: column; gap: 10px; padding: 11px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); }
+.playbook-topline > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.playbook-label { color: var(--primary); font-size: 11px; font-weight: 760; letter-spacing: .075em; }
+.playbook-count { color: var(--muted-foreground); font-size: 12px; }
+.playbook-progress { height: 4px; overflow: hidden; margin-top: 7px; border-radius: 4px; background: var(--muted); }
+.playbook-progress span { display: block; height: 100%; border-radius: inherit; background: var(--primary); transition: width 180ms ease; }
+.playbook-evidence { display: flex; flex-direction: column; gap: 2px; }
+.playbook-evidence strong { color: var(--foreground); font-size: 12px; }
+.playbook-evidence span { color: var(--muted-foreground); font-size: 13px; line-height: 1.45; }
+.playbook-recommendation { margin: 0; padding: 8px 9px; border-radius: 7px; color: var(--foreground); background: var(--muted); font-size: 13px; line-height: 1.5; }
+.playbook-recommendation strong { color: var(--primary); }
+.playbook-steps { display: flex; flex-direction: column; gap: 8px; }
+.playbook-step { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.playbook-step input { flex: 0 0 auto; width: 15px; height: 15px; margin: 3px 0 0; accent-color: var(--primary); cursor: pointer; }
+.playbook-step-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.playbook-step-copy strong { display: flex; gap: 6px; color: var(--foreground); font-size: 13px; font-weight: 630; line-height: 1.45; }
+.playbook-step-index { color: var(--muted-foreground); font-family: 'Geist Mono', monospace; font-size: 11px; }
+.playbook-step-copy small { color: var(--muted-foreground); font-size: 12px; line-height: 1.45; }
+.playbook-step.is-complete .playbook-step-copy strong { color: var(--muted-foreground); text-decoration: line-through; text-decoration-thickness: 1px; }
 .resolution-actions { display: flex; flex-direction: column; gap: 7px; }
 .resolution-button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 37px; padding: 0 9px; border: 1px solid var(--border); border-radius: 8px; color: var(--foreground); background: var(--surface); font-weight: 620; cursor: pointer; }
 .resolution-button:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
