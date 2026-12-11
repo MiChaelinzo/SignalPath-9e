@@ -14,6 +14,7 @@ import { TeamBriefDialog } from './team-brief-dialog'
 import { RelativeTime } from './relative-time'
 import { getRecommendedAction, getRiskSignals, getSignalRisk, riskReasonLabels } from './risk-analysis'
 import { RiskRadar } from './risk-radar'
+import { ScheduledAutomation } from './scheduled-automation'
 
 async function fetchTeamContext() {
   const { invoke } = await import('@forge/bridge')
@@ -254,7 +255,7 @@ export function SignalPathWorkspace({ initialMode = 'live', demoReference }: { i
 
         <div className="page-content">
           <nav className="mobile-nav" aria-label="Workspace navigation">
-            {(['Overview', 'Risk radar', 'Work items', 'Documents'] as WorkspaceView[]).map((view) => (
+            {(['Overview', 'Risk radar', 'Work items', 'Documents', 'Automations'] as WorkspaceView[]).map((view) => (
               <button key={view} type="button" className={activeView === view ? 'active' : ''} onClick={() => setActiveView(view)} aria-current={activeView === view ? 'page' : undefined}>{view}</button>
             ))}
           </nav>
@@ -309,13 +310,15 @@ export function SignalPathWorkspace({ initialMode = 'live', demoReference }: { i
             <>
               {activeView === 'Overview' && <SignalConstellation projectKey={projectKey ?? 'PROJECT'} signals={currentSignals} isDemo={isDemo} selectedId={selectedSignal?.id} onSelect={(signal) => setSelectedId(signal.id)} />}
 
-              <section className="metrics-grid" aria-label={isDemo ? 'Sample project summary' : 'Live project summary'}>
+              {activeView === 'Automations' && <ScheduledAutomation projectKey={projectKey ?? 'PROJECT'} signals={currentSignals} isDemo={isDemo} />}
+
+              {activeView !== 'Automations' && <section className="metrics-grid" aria-label={isDemo ? 'Sample project summary' : 'Live project summary'}>
                 <article className="metric-card"><div className="metric-top"><span>Jira issues</span><Target size={17} /></div><div className="metric-value">{jiraCount}</div><div className="metric-foot">{isDemo ? 'Fictional sample issues' : 'Most recently updated · up to 50'}</div></article>
                 <article className="metric-card"><div className="metric-top"><span>In progress</span><Activity size={17} /></div><div className="metric-value">{inProgressCount}</div><div className="metric-foot">{isDemo ? 'Sample Jira statuses' : 'From Jira status categories'}</div></article>
                 <article className="metric-card"><div className="metric-top"><span>{isDemo ? 'Assigned to demo teammate' : 'Assigned to you'}</span><Target size={17} /></div><div className="metric-value">{assignedCount}</div><div className="metric-foot">{isDemo ? 'Matched to sample identity' : 'Matched to your Atlassian account'}</div></article>
                 <button className="metric-card metric-card-action" type="button" onClick={() => setActiveView('Risk radar')} aria-label={`Review ${getRiskSignals(currentSignals).length} issues with delivery signals`}><div className="metric-top"><span>Risk signals</span><ShieldAlert size={17} /></div><div className="metric-value">{getRiskSignals(currentSignals).length}</div><div className="metric-foot">Open issues to review <ArrowRight size={13} aria-hidden="true" /></div></button>
                 <article className="metric-card"><div className="metric-top"><span>Confluence pages</span><BookOpen size={17} /></div><div className="metric-value">{confluenceCount}</div><div className="metric-foot">{isDemo ? 'Fictional sample pages' : 'Project search · up to 12 pages'}</div></article>
-              </section>
+              </section>}
 
               {activeView === 'Overview' && <ProjectPulse signals={currentSignals} isDemo={isDemo} onSelect={(signal) => {
                 setActiveView('Overview')
@@ -323,7 +326,7 @@ export function SignalPathWorkspace({ initialMode = 'live', demoReference }: { i
                 setSelectedId(signal.id)
               }} />}
 
-              <section className="workspace-grid" aria-label={isDemo ? 'Sample project records' : 'Live project records'}>
+              {activeView !== 'Automations' && <section className="workspace-grid" aria-label={isDemo ? 'Sample project records' : 'Live project records'}>
                 <div className="explorer-column">
                   {activeView !== 'Documents' && activeView !== 'Risk radar' && <div className="view-toolbar">
                     <div className="view-tabs" role="group" aria-label="Filter Jira work items">
@@ -350,15 +353,15 @@ export function SignalPathWorkspace({ initialMode = 'live', demoReference }: { i
                   <div className="explorer-footer"><span><span className={`freshness-dot ${isDemo ? 'is-sample' : ''}`} />{isDemo ? <>Sample snapshot · <RelativeTime value={workspaceContext.updatedAt} /></> : isValidating ? 'Refreshing live data…' : <>Synced <RelativeTime value={workspaceContext.updatedAt} /></>}</span><span>{visibleSignals.length} shown</span></div>
                 </div>
                 <SignalDetail signal={selectedSignal} isLive={isLive} isDemo={isDemo} onActionComplete={() => { void mutate() }} />
-              </section>
+              </section>}
 
-              <section className="source-summary" aria-label={isDemo ? 'Sample data source coverage' : 'Live data source status'}>
+              {activeView !== 'Automations' && <section className="source-summary" aria-label={isDemo ? 'Sample data source coverage' : 'Live data source status'}>
                 <div className="source-summary-heading"><div><span className="eyebrow-line" /><h2>{isDemo ? 'Sample source coverage' : 'Connected Atlassian data'}</h2></div><span>{isDemo ? 'EXAMPLE DATA' : 'AS YOUR ACCOUNT'}</span></div>
                 <div className="source-summary-grid">
                   <article className="coverage-item"><div className="coverage-title"><span className="source-icon jira">J</span><strong>Jira</strong><span>{workspaceContext.sources.jira ? `${jiraCount} ${isDemo ? 'sample issues' : 'issues'}` : 'Unavailable'}</span></div><div className="coverage-track"><i style={{ width: `${workspaceContext.sources.jira ? 100 : 0}%` }} /></div><p>{isDemo ? 'Fictional issue examples show how live Jira work will be organized.' : workspaceContext.sources.jira ? 'Live issues are filtered by your Jira access.' : workspaceContext.sourceErrors?.jira ?? 'Jira data is not available for this project.'}</p></article>
                   <article className="coverage-item"><div className="coverage-title"><span className="source-icon confluence">C</span><strong>Confluence</strong><span>{workspaceContext.sources.confluence ? `${confluenceCount} ${isDemo ? 'sample pages' : 'pages'}` : 'Unavailable'}</span></div><div className="coverage-track"><i style={{ width: `${workspaceContext.sources.confluence ? 100 : 0}%` }} /></div><p>{isDemo ? 'Fictional page examples demonstrate the linked-document view.' : workspaceContext.sources.confluence ? 'Live pages matching the project key, filtered by your access.' : workspaceContext.sourceErrors?.confluence ?? 'Confluence data is not available for this project.'}</p></article>
                 </div>
-              </section>
+              </section>}
             </>
           )}
 

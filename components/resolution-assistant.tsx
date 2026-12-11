@@ -33,7 +33,8 @@ function buildTriagePrompt(signal: Signal) {
     `Triage Jira issue ${signal.id}: ${signal.title}`,
     `Current status: ${signal.status}. Priority: ${signal.priority ?? 'not set'}. Assignee/context: ${signal.subtitle}.`,
     `SignalPath context: ${signal.detail}`,
-    'Use the current Jira issue and project context to identify the likely blocker or risk. Give a concise diagnosis, cite the evidence, and propose the smallest safe next steps. Include a draft comment only if useful. Do not change fields, assign people, transition the issue, or post comments unless I explicitly approve that specific change.',
+    'First use the get-signalpath-issue-evidence action to retrieve current Jira fields and directly linked issue context. Use those returned fields as evidence; if the action is unavailable, say so and do not invent missing facts.',
+    'Identify the likely blocker or risk, separate observations from hypotheses, and propose the smallest safe next steps. Include a draft comment only if useful. The evidence action is read-only. Do not change fields, assign people, transition the issue, or post comments unless I explicitly approve that specific change through SignalPath’s action review.',
   ].join('\n')
 }
 
@@ -256,7 +257,7 @@ export function ResolutionAssistant({ signal, isLive, isDemo, onActionComplete }
           </button>
         )}
       </div>
-      <p className="resolution-safety">AI proposes; you approve. Jira changes only after you review the exact action and approve it.</p>
+      <p className="resolution-safety">Rovo can read current Jira fields and linked issue context; it cannot change Jira through its evidence action. You approve any change separately in SignalPath.</p>
 
       {reviewOpen && isLive && !isDemo && (
         <div className="jira-action-review" aria-label={`Review action for ${signal.id}`}>

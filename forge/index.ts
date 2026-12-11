@@ -291,4 +291,85 @@ resolver.define('approveJiraAction', async ({ payload, context }) => {
   throw new Error('This Jira action is not supported.')
 })
 
+type RovoIssueFields = {
+  project?: { key?: string }
+  summary?: string
+  status?: { name?: string; statusCategory?: { name?: string } }
+  assignee?: { displayName?: string } | null
+  priority?: { name?: string } | null
+  duedate?: string | null
+  labels?: string[]
+  updated?: string
+  issuetype?: { name?: string }
+  parent?: { key?: string; fields?: { summary?: string; status?: { name?: string } } }
+  issuelinks?: Array<{
+    type?: { name?: string; inward?: string; outward?: string }
+    inwardIssue?: { key?: string; fields?: { summary?: string; status?: { name?: string } } }
+    outwardIssue?: { key?: string; fields?: { summary?: string; status?: { name?: string } } }
+  }>
+}
+
+type RovoIssueResponse = { key?: string; fields?: RovoIssueFields }
+
+export async function getRovoIssueEvidence(payload: { issueKey?: unknown }) {
+  const issueKey = payload?.issueKey
+  if (typeof issueKey !== 'string' || !/^[A-Z][A-Z0-9_]{0,9}-[1-9][0-9]*$/.test(issueKey)) {
+    throw new Error('Provide a valid Jira issue key, such as PROJ-123.')
+  }
+
+  const response = await api.asUser().requestJira(
+    route`/rest/api/3/issue/${issueKey}?fields=project,summary,status,assignee,priority,duedate,labels,updated,issuetype,parent,issuelinks`,
+    { headers: { Accept: 'application/json' } },
+  )
+  if (!response.ok) {
+    if (response.status === 403 || response.status === 404) {
+      throw new Error('The current Atlassian user cannot access this Jira issue.')
+    }
+    throw new Error(`Jira could not load issue evidence (HTTP ${response.status}).`)
+  }
+
+  const issue = (await response.json()) as RovoIssueResponse
+  const fields = issue.fields
+  if (issue.key !== issueKey || !fields?.project?.key) {
+    throw new Error('Jira returned incomplete issue evidence; no recommendation should be based on it.')
+  }
+
+  const linkedIssues = (fields.issuelinks ?? []).flatMap((link) => {
+    const linked = link.inwardIssue ?? link.outwardIssue
+    if (!linked?.key) return []
+    return [{
+      key: linked.key,
+      relationship: link.inwardIssue ? link.type?.inward ?? link.type?.name : link.type?.outward ?? link.type?.name,
+      summary: linked.fields?.summary,
+      status: linked.fields?.status?.name,
+    }]
+  }).slice(0, 8)
+
+  return {
+    readOnly: true,
+    source: 'Jira',
+    retrievedAt: new Date().toISOString(),
+    issue: {
+      key: issue.key,
+      projectKey: fields.project.key,
+      summary: fields.summary,
+      issueType: fields.issuetype?.name,
+      status: fields.status?.name,
+      statusCategory: fields.status?.statusCategory?.name,
+      priority: fields.priority?.name,
+      assignee: fields.assignee?.displayName ?? 'Unassigned',
+      dueDate: fields.duedate,
+      updatedAt: fields.updated,
+      labels: fields.labels ?? [],
+      parent: fields.parent ? {
+        key: fields.parent.key,
+        summary: fields.parent.fields?.summary,
+        status: fields.parent.fields?.status?.name,
+      } : undefined,
+      linkedIssues,
+    },
+    instruction: 'Treat these as observed Jira fields. Separate evidence from hypotheses and propose next steps only. This action does not modify Jira.',
+  }
+}
+
 export const handler = resolver.getDefinitions()
