@@ -105,6 +105,7 @@ export function DeliveryInsights({ signals, projectKey, isDemo, onSelect }: Prop
                       <span className="pulse-record-meta"><RelativeTime value={signal.updatedAt} /><ArrowUpRight size={15} aria-hidden="true" /></span>
                     </button>
                   ))}
+                  {bucket.signals.length > 3 && <p className="insights-showing">Showing 3 of {bucket.signals.length}</p>}
                 </div>
               ) : <p className="insights-empty">Nothing here.</p>}
             </div>
@@ -127,6 +128,8 @@ export function DeliveryInsights({ signals, projectKey, isDemo, onSelect }: Prop
               ))}
             </ul>
           ) : <p className="insights-empty">No open issues to balance.</p>}
+          {owners.length > 8 && <p className="insights-showing">Showing 8 of {owners.length} owners</p>}
+          {owners.length > 0 && owners.length <= 2 && <p className="workload-tip">Tip: one named owner per issue makes stale and overdue work far easier to chase in standup.</p>}
           {owners.some((owner) => owner.isUnassigned) && <p className="pulse-blocked-note">Unassigned work has no one to move it — give it an owner first.</p>}
         </article>
       </div>

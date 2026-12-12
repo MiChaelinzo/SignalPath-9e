@@ -48,7 +48,7 @@ export function createDemoContext(referenceTime = Date.now()): ForgeTeamContext 
       type: 'issue',
       source: 'Jira',
       title: 'Confirm audit-event retention window',
-      subtitle: 'Security team',
+      subtitle: 'Unassigned · Security team',
       status: 'To Do',
       statusCategory: 'To Do',
       priority: 'Medium',
