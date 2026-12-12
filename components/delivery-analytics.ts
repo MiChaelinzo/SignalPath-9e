@@ -117,7 +117,7 @@ export function getMovementDigest(signals: Signal[], now = Date.now()): Movement
 
   return [
     { key: 'today', label: 'Changed in the last 24 hours', signals: withDates.filter((e) => now - e.updated < DAY_MS).map((e) => e.signal) },
-    { key: 'week', label: 'Changed in the last 7 days', signals: withDates.filter((e) => now - e.updated >= DAY_MS && now - e.updated < 7 * DAY_MS).map((e) => e.signal) },
+    { key: 'week', label: 'Changed 1–7 days ago', signals: withDates.filter((e) => now - e.updated >= DAY_MS && now - e.updated < 7 * DAY_MS).map((e) => e.signal) },
     { key: 'stale', label: 'Quiet for 14+ days', signals: withDates.filter((e) => e.signal.type === 'issue' && !isResolvedSignal(e.signal) && now - e.updated >= 14 * DAY_MS).sort((a, b) => a.updated - b.updated).map((e) => e.signal) },
   ]
 }
@@ -175,11 +175,11 @@ export function createStandupBrief(signals: Signal[], projectKey: string, isDemo
     '## Top 3 today',
     ...(focus.length ? focus.map((item, index) => `${index + 1}. **${item.risk.signal.id}** ${item.risk.signal.title}\n   - ${item.action}\n   - Why: ${item.reason}`) : ['- Nothing flagged. Pick the highest-priority open issue and move it.']),
     '',
-    `## Changed recently (${changed.length})`,
-    ...(changed.length ? changed.slice(0, 6).map(line) : ['- No records changed in the last 7 days.']),
+    `## Changed in the last 7 days (${changed.length})`,
+    ...(changed.length ? [...changed.slice(0, 6).map(line), ...(changed.length > 6 ? [`- …and ${changed.length - 6} more`] : [])] : ['- No records changed in the last 7 days.']),
     '',
     `## Quiet for 14+ days (${stale.length})`,
-    ...(stale.length ? stale.slice(0, 6).map(line) : ['- Nothing has gone quiet.']),
+    ...(stale.length ? [...stale.slice(0, 6).map(line), ...(stale.length > 6 ? [`- …and ${stale.length - 6} more`] : [])] : ['- Nothing has gone quiet.']),
     '',
     '## Owners who may need help',
     ...(needsHelp.length

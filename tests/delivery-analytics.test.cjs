@@ -40,6 +40,8 @@ test('movement digest buckets by age', () => {
   assert.deepEqual(today.signals.map((s) => s.id), ['A'])
   assert.deepEqual(week.signals.map((s) => s.id), ['B'])
   assert.deepEqual(stale.signals.map((s) => s.id), ['C'])
+  // Buckets are disjoint, so the week label must not claim to include today.
+  assert.equal(week.label, 'Changed 1–7 days ago')
 })
 
 test('workload surfaces unassigned first', () => {
@@ -65,4 +67,11 @@ test('standup brief is markdown with health, focus and demo label', () => {
   assert.match(brief, /Delivery health:/)
   assert.match(brief, /Top 3 today/)
   assert.match(brief, /Demo data/)
+})
+
+test('standup brief notes when changed list is truncated', () => {
+  const signals = Array.from({ length: 8 }, (_, i) => issue({ id: `X-${i + 1}`, updatedAt: daysAgo(0.1 * (i + 1)) }))
+  const brief = createStandupBrief(signals, 'HPMT', false, NOW)
+  assert.match(brief, /Changed in the last 7 days \(8\)/)
+  assert.match(brief, /…and 2 more/)
 })
