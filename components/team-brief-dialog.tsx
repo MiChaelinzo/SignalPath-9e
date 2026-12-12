@@ -3,6 +3,7 @@
 import { Check, Clipboard, Download, Sparkles, X } from 'lucide-react'
 import { getRecommendedAction, getRiskSignals, riskReasonLabels } from './risk-analysis'
 import type { Signal } from './signalpath-types'
+import { getDeliveryHealth, getFocusActions } from './delivery-analytics'
 
 type Props = {
   open: boolean
@@ -22,6 +23,8 @@ export function TeamBriefDialog({ open, signals, projectKey, isLive, isDemo, cop
   const prioritizedRisks = getRiskSignals(signals).slice(0, 3)
   const riskCount = getRiskSignals(signals).length
   const highRiskCount = prioritizedRisks.filter((risk) => risk.level === 'High').length
+  const health = getDeliveryHealth(signals)
+  const focus = getFocusActions(signals)
   const deliveryPosture = riskCount === 0 ? 'No flagged delivery risks in this view' : highRiskCount > 0 ? `${highRiskCount} high-priority ${highRiskCount === 1 ? 'risk' : 'risks'} need owner attention` : `${riskCount} delivery ${riskCount === 1 ? 'signal' : 'signals'} merit review`
 
   return (
@@ -43,6 +46,8 @@ export function TeamBriefDialog({ open, signals, projectKey, isLive, isDemo, cop
             <span className="brief-readout-label">EXECUTIVE READOUT</span>
             <strong>{deliveryPosture}</strong>
             <p>{riskCount ? `${riskCount} risk ${riskCount === 1 ? 'signal is' : 'signals are'} ranked from visible issue evidence.` : 'No open issues meet the current risk rules.'} {isDemo ? 'All demo recommendations use fictional sample records.' : 'Recommendations use visible Atlassian fields.'}</p>
+            <p>Delivery health: <strong>{health.score === null ? health.grade : `${health.score}/100 · ${health.grade}`}</strong>. {health.summary}</p>
+            {focus.length > 0 && <p>Top 3 today: {focus.map((item) => item.risk.signal.id).join(', ')}. Use “Copy standup brief” on the Overview for a paste-ready markdown update.</p>}
           </section>
         )}
         {prioritizedRisks.length > 0 && (

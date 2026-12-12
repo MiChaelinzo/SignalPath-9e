@@ -6,6 +6,9 @@ SignalPath is a Jira project workspace for delivery visibility. It brings Jira i
 
 - Reads recent Jira issues and project-related Confluence pages using the signed-in Atlassian user.
 - Shows project pulse, issue details, filters, search, and a delivery risk radar.
+- Computes a transparent **Delivery Health Score** (0–100) from the loaded records, with a per-factor breakdown (blocked, overdue, missing owners, stale work, flow). It describes the current snapshot only — it is not a forecast.
+- Surfaces **Top 3 today** focus actions, a **What changed** movement digest (24 hours / 7 days / quiet for 14+ days), and **owner workload balance** with unassigned work called out first.
+- Generates a one-click, copyable **standup brief** in markdown (health, top risks, recent changes, stale work, owners who may need help), with a download fallback if the clipboard is unavailable.
 - Creates a project brief and exports the currently visible context as CSV.
 - Provides a clearly labeled demo workspace with fictional sample records.
 - Supports explicit approval before posting a Jira comment, applying a workflow transition, or assigning an issue to the current user.
@@ -70,3 +73,4 @@ Review requested scopes and approve them through Forge when installing or upgrad
 | `pnpm install:forge` | Run `forge install`. |
 | `pnpm deploy:forge` | Type-check, build, and run `forge deploy`. |
 | `pnpm start` | Serve the built Next.js app with `next start` (for non-Forge hosting). |
+| `pnpm test` | Run unit tests for the delivery analytics logic. |
