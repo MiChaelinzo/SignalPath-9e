@@ -9,7 +9,8 @@
     "build:forge": "tsc --noEmit -p tsconfig.next.json && next build",
     "deploy:forge": "pnpm run build:forge && forge deploy",
     "install:forge": "forge install",
-    "start": "next start"
+    "start": "next start",
+    "test": "tsc components/delivery-analytics.ts --outDir .test-build --module commonjs --target es2022 --moduleResolution node --skipLibCheck && node --test tests/delivery-analytics.test.cjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

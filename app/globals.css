@@ -736,3 +736,44 @@ h1 { max-width: 900px; font-size: clamp(31px, 4vw, 49px); font-weight: 650; lett
 .project-picker { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 14px; }
 .project-picker label { display: block; width: 100%; font-size: 12px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--muted-foreground, inherit); }
 .project-picker select { min-height: 38px; max-width: 100%; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--background, transparent); color: inherit; font: inherit; }
+
+/* Delivery insights: health, focus, movement, workload */
+.delivery-insights { margin: 22px 0 18px; }
+.insights-standup-button { min-height: 38px; }
+.insights-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.insights-grid .pulse-card { padding-bottom: 14px; }
+.health-score-row { display: flex; align-items: center; gap: 16px; padding: 2px 15px 0; }
+.health-score { color: var(--foreground); font-size: 44px; font-weight: 700; letter-spacing: -1.5px; line-height: 1; }
+.health-score small { color: var(--muted-foreground); font-size: 16px; font-weight: 550; letter-spacing: 0; }
+.health-score-row p { margin: 0; color: var(--muted-foreground); line-height: 1.5; }
+.health-bar { margin: 12px 15px 4px; }
+.health-factors { display: flex; flex-direction: column; gap: 2px; margin: 8px 0 0; padding: 0 15px; list-style: none; }
+.health-factors li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--border); }
+.health-factors li > span { display: flex; min-width: 0; flex-direction: column; color: var(--foreground); font-weight: 600; }
+.health-factors small { color: var(--muted-foreground); font-weight: 400; }
+.health-factors strong { font-family: 'Geist Mono', monospace; }
+.health-factors .is-deduction { color: var(--accent); }
+.health-factors .is-clear { color: var(--primary); }
+.focus-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0 15px; list-style: none; }
+.focus-list button { display: flex; align-items: flex-start; gap: 11px; width: 100%; padding: 11px 12px; border: 1px solid var(--border); border-radius: 11px; color: var(--foreground); background: rgba(234,242,255,.025); text-align: left; cursor: pointer; }
+.focus-list button:hover { border-color: rgba(101,233,210,.4); }
+.focus-rank { display: grid; flex: 0 0 26px; width: 26px; height: 26px; place-items: center; border-radius: 8px; color: var(--background); background: var(--primary); font-weight: 750; }
+.focus-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; }
+.focus-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.focus-copy span { color: var(--muted-foreground); }
+.focus-copy small { color: var(--accent); font-weight: 650; }
+.movement-bucket { padding: 4px 0 0; }
+.movement-bucket-heading { display: flex; align-items: center; justify-content: space-between; padding: 8px 15px 2px; color: var(--foreground); }
+.movement-bucket-heading span { color: var(--primary); font-family: 'Geist Mono', monospace; font-weight: 700; }
+.movement-bucket .pulse-record-list { padding: 0 8px; }
+.insights-empty { margin: 6px 15px 4px; color: var(--muted-foreground); }
+.workload-list { display: flex; flex-direction: column; gap: 11px; margin: 4px 0 0; padding: 0 15px; list-style: none; }
+.workload-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.workload-row strong { overflow: hidden; color: var(--foreground); text-overflow: ellipsis; white-space: nowrap; }
+.workload-row span { flex: 0 0 auto; color: var(--muted-foreground); }
+.workload-track { height: 6px; overflow: hidden; margin-top: 5px; border-radius: 99px; background: rgba(234,242,255,.08); }
+.workload-track i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--primary), rgba(101,233,210,.55)); }
+.workload-list .is-unassigned .workload-row strong { color: var(--accent); }
+.workload-list .is-unassigned .workload-track i { background: linear-gradient(90deg, var(--accent), rgba(245,181,95,.5)); }
+@media (max-width: 980px) { .insights-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .health-score-row { align-items: flex-start; flex-direction: column; gap: 8px; } .insights-standup-button { width: 100%; } }

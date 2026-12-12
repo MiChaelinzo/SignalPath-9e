@@ -15,6 +15,7 @@ import { RelativeTime } from './relative-time'
 import { getRecommendedAction, getRiskSignals, getSignalRisk, riskReasonLabels } from './risk-analysis'
 import { RiskRadar } from './risk-radar'
 import { ScheduledAutomation } from './scheduled-automation'
+import { DeliveryInsights } from './delivery-insights'
 
 async function fetchTeamContext(projectKey?: string) {
   const { invoke } = await import('@forge/bridge')
@@ -345,6 +346,12 @@ export function SignalPathWorkspace({ initialMode = 'live', demoReference }: { i
               </section>}
 
               {activeView === 'Overview' && <ProjectPulse signals={currentSignals} isDemo={isDemo} onSelect={(signal) => {
+                setActiveView('Overview')
+                setStatusFilter('All work')
+                setSelectedId(signal.id)
+              }} />}
+
+              {activeView === 'Overview' && projectKey && <DeliveryInsights signals={currentSignals} projectKey={projectKey} isDemo={isDemo} onSelect={(signal) => {
                 setActiveView('Overview')
                 setStatusFilter('All work')
                 setSelectedId(signal.id)
