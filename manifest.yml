@@ -52,6 +52,11 @@ resources:
     path: out
 
 permissions:
+  content:
+    scripts:
+      - unsafe-inline
+    styles:
+      - unsafe-inline
   scopes:
     - read:jira-work
     - write:jira-work
